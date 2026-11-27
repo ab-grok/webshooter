@@ -5,31 +5,33 @@ import * as jose from "jose";
 import { getCronSites, setNotification } from "@/lib/server";
 
 export async function GET(req: Request) {
+  let cronValue: any;
   try {
     const token = req.headers.get("Authorization")!;
     const secret = new TextEncoder().encode(process?.env?.JWT_SECRET);
 
     const { payload } = await jose.jwtVerify(token, secret);
     const { cron } = payload;
-    if (typeof cron !== "string" || !cron)
-      throw new Error("Missing cronName");
+    cronValue = cron;
+
+    if (typeof cron !== "string" || !cron) throw new Error("Missing cronName");
 
     const p = { payload, cron };
     console.log("In getCronSites, right before function call: ", p);
 
-    const { error: e, readySites, id } = await getCronSites(cron);
+    const { error: e, readySites, ids } = await getCronSites(cron);
     if (e) throw new Error(String(e));
 
-    return NextResponse.json({ readySites, id });
+    return NextResponse.json({ readySites, ids });
   } catch (e: any) {
     console.error("Error in api: ", e);
 
     // const err = JSON.stringify(e);
     const err = e;
     const msg = `Could not get readySites. ${err}`;
-    const msgData = { msg, danger: true };
+    const notiData = { msg, danger: true, cron: cronValue };
 
-    await setNotification({ msgData, logError: true });
+    await setNotification({ notiData, adminLog: true });
     return NextResponse.json(
       { error: "An error occured: " + err },
       { status: 401 },

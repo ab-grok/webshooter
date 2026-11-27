@@ -93,6 +93,11 @@ NODE_ENV=development
 - **User Data**: App user data stored in `private.users` with columns `id`, `uuid`, `password`, `username`, `sites`, `notifications`, `notepad`, `maxCrons`, `deletionAttempt`, `created`, `storeDuration`, `isAdmin`.
 - **User Metadata**: User metadata stored in `private.usermeta` with columns `id`, `username`, `total_sites`, `total_shots`, `deleted_on`, `joined_on`.
 - **App Metadata**: App-level metadata stored in `private.settings`, `private.crons`,
+- **Notes**: Constrained to user row, deletes on delete of user;
+
+## Tables and DataShape
+
+- **Notes**: `id` (serial), `uuid` (text primary key), `title` (text), `content` (text), `updatedAt` (TIMESTAMPTZ)
 
 ## Architecture & data flow
 

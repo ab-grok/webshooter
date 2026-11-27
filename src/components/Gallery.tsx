@@ -130,12 +130,11 @@ function Gallery({
         if (!selectedShots?.length) return;
 
         let prevShotId =
-          Math.min(...selectedShots.map((s) => s.swiperId!).filter(Boolean)) -
-          1;
+          Math.min(...selectedShots.map((s) => s.localId!).filter(Boolean)) - 1;
         //prevId should be 1 before first selected shot, but if that's id=0, then leave as prevShot id
         if (!prevShotId)
           throw new Error(
-            `selectedShots did not have a swiperId value! ${selectedShots}`,
+            `selectedShots did not have a localId value! ${selectedShots}`,
           );
         prevShotId = prevShotId >= 0 ? prevShotId : 0;
 
@@ -238,7 +237,7 @@ function Gallery({
               "Tried to delete shots but selectedShots array is empty!",
             );
 
-          const id = selectedShots[0].swiperId;
+          const id = selectedShots[0].localId;
           setFirstDeledShot(id);
 
           // Find out if id is shot ID on db or shot count -- cannot use db id in my capture position module
@@ -323,10 +322,10 @@ function Gallery({
     async (swiper: SwiperType) => {
       if (!siteShots?.length) return;
 
-      const swiperId = swiper.activeIndex;
-      const id = siteShots?.at(swiperId)?.id;
+      const localId = swiper.activeIndex;
+      const id = siteShots?.at(localId)?.id;
 
-      toggleSelectShot({ id, swiperId, single: true });
+      toggleSelectShot({ id, localId, single: true });
       capturePosition(site);
 
       try {
@@ -348,19 +347,19 @@ function Gallery({
 
   //Passed to ShotCard for onSelect shot (multiShots); Updated here on slideChange (single shot);
   const toggleSelectShot = useCallback(
-    ({ id, swiperId, single }: selectedShot) => {
+    ({ id, localId, single }: selectedShot) => {
       //single: means a single shot was selected; clears previous selections;
-      //looking to pass id to capturePosition on onOpenedChange or selectedShots (from highest swiperID)
+      //looking to pass id to capturePosition on onOpenedChange or selectedShots (from highest localId)
 
       onSelectedShots((shot) => {
-        if (single) return [{ id, swiperId }];
+        if (single) return [{ id, localId }];
 
         // Unselect shot when already slected
         const wasSelected = shot.find((s) => s.id == id);
         if (wasSelected) return shot.filter((s) => s.id != id);
 
         // Shot is not selected, add to selectedShots
-        return [...shot, { id, swiperId }];
+        return [...shot, { id, localId }];
       });
     },
     [],
@@ -490,7 +489,7 @@ function Gallery({
                   onDelete={handleDeleteShot2}
                   site={site}
                   toggleSelect={toggleSelectShot}
-                  swiperId={i}
+                  localId={i}
                   getUrlBlob={getUrlBlob}
                 />
               </SwiperSlide>

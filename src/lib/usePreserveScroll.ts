@@ -6,7 +6,7 @@ import type { Swiper as SwiperType } from "swiper";
 type swiperRef = {
   swiper: SwiperType;
   site: string;
-  // id?: number; //No purpose? since swiper has swiperID no way to pass this on slidechange
+  // id?: number; //No purpose? since swiper has localId no way to pass this on slidechange
 };
 
 type restore = {

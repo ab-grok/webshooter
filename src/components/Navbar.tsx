@@ -94,7 +94,7 @@ function Navbar({
   const [resetForm, setResetForm] = useState(0); // set to true after scheduling cron on sign up
   const navbarRef = useRef<HTMLDivElement>(null);
 
-  // Create button for Clear Shots that is only active when shots are selected.
+  // Create button for Clear Shots that is only active when shots are selected."S
   // set all selectedShots to null
   const clearSelectedShots = useCallback(() => {
     setSelectedShots([]);

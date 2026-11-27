@@ -1,22 +1,34 @@
+//webshooter/src/app/(main)/reactquery.ts
 "use client";
 
 import {
+  delNoti,
   delShot,
   delSite,
   getCronSchedules,
+  getNotes,
+  getNoti,
   getShots,
   getSites,
   getUserData,
+  readNoti,
   scheduleShot,
+  setNotes,
   setViewed,
 } from "@/lib/actions";
 import {
   appCrons,
   mutateSite,
+  notification,
+  notificationData,
+  notificationMutation,
+  notificationQuery,
   shotData,
   shots,
   siteData,
   userData,
+  userNotes,
+  userQueryNotes,
 } from "@/lib/types";
 import {
   InfiniteData,
@@ -25,24 +37,22 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { boolean } from "zod";
 
 //Optimistically Deletes shots:idArray from useQuery data (which triggers UX update), then runs delShot (deleting from db);
 export function useMutateDel(site: string) {
   const queryClient = useQueryClient();
 
   const mutateShot = useMutation<
-    { error: null },
+    number,
     Error,
     number[],
     { prevData: InfiniteData<shots, unknown> | undefined }
   >({
     mutationFn: async (ids) => {
-      const res = await delShot({ ids, site });
-      if (!res || (typeof res.error !== "string" && res.error !== null))
-        throw new Error("Invalid delete-shot response.");
-      const { error } = res;
-      if (error) throw new Error(error);
-      return { error: null };
+      const count = await delShot({ ids, site });
+      if (!count) throw new Error("No shots were deleted!");
+      return count;
     },
     onMutate: async (ids) => {
       await queryClient.cancelQueries({ queryKey: [site, "shots"] }); //Cancel in-flight fetches
@@ -212,79 +222,6 @@ export function useMutateViewed(site: string) {
   };
 }
 
-// Add or delete sites
-export function useMutateSites() {
-  const queryClient = useQueryClient();
-
-  const deleteSiteMutation = useMutation<
-    siteData,
-    Error,
-    mutateSite,
-    { previousSites: siteData[] | undefined }
-  >({
-    //Q: I thought mutationFn expected args from TData: deleteSite? why it throws errror
-    mutationFn: async ({ siteData, del }) => {
-      if (!isSiteData(siteData)) throw new Error("Invalid Site Data Shape!");
-
-      if (del) {
-        const res = await delSite(siteData);
-        if (!res || ("error" in res && typeof res?.error == "string"))
-          throw new Error(res?.error || "Invalid deleteSite Response");
-      } else {
-        const res = await scheduleShot(siteData);
-        if (!res || ("error" in res && typeof res?.error == "string"))
-          throw new Error(res?.error || "Invalid addSite Response");
-      }
-      return siteData;
-    },
-    onMutate: async ({ siteData, del }) => {
-      if (!isSiteData(siteData)) throw new Error("Invalid Site Data Shape!");
-
-      await queryClient.cancelQueries({ queryKey: ["sites"] });
-      const previousSites = queryClient.getQueryData<siteData[]>(["sites"]);
-
-      if (del)
-        // Filter out site on delete
-        queryClient.setQueryData<siteData[]>(["sites"], (allSites) =>
-          allSites?.filter((currSite) => currSite.site !== siteData.site),
-        );
-      // Include site to cache on add
-      else {
-        if (previousSites?.some((s) => s.site == siteData.site))
-          throw new Error("Site Exists, Change cron instead!");
-
-        queryClient.setQueryData<siteData[]>(["sites"], (allSites) => [
-          ...(allSites || []),
-          siteData,
-        ]);
-      }
-      return { previousSites };
-    },
-    onError: (_error, _site, context) => {
-      queryClient.setQueryData(["sites"], context?.previousSites);
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["sites"] });
-    },
-  });
-
-  function addSite(siteData: siteData) {
-    return deleteSiteMutation.mutateAsync({ siteData });
-  }
-
-  function deleteSite(siteData: siteData) {
-    return deleteSiteMutation.mutateAsync({ siteData, del: true });
-  }
-
-  return {
-    addSite, //Q: I reckon I can still do await site?
-    deleteSite, // Q: this requires await deleteSite? //Both return Promise<siteData>
-    deleteSiteError: deleteSiteMutation.error,
-    deletingSite: deleteSiteMutation.isPending,
-    resetDeleteSite: deleteSiteMutation.reset,
-  };
-}
-
 //Fetches user's screenshot data (shot url + html url)
 export function useQueryShots(site: string) {
   const shotQuery = useInfiniteQuery<
@@ -368,9 +305,7 @@ export function useQueryUserData() {
   const userQuery = useQuery<userData>({
     queryKey: ["userData"],
     queryFn: async () => {
-      const res = (await getUserData()) || {};
-      const { error, ...userData } = res;
-      if (error) throw new Error(error);
+      const userData = (await getUserData()) || {};
       if (typeof userData?.user !== "string")
         throw new Error("Invalid getUserData response.");
       return userData;
@@ -413,6 +348,434 @@ export function useQuerySites() {
   };
 }
 
+// Add or delete sites
+export function useMutateSites() {
+  const queryClient = useQueryClient();
+
+  const mutateSite = useMutation<
+    siteData,
+    Error,
+    mutateSite,
+    siteData[] | undefined
+  >({
+    //Q: I thought mutationFn expected args from TData: deleteSite? why it throws errror
+    mutationFn: async ({ siteData, del }) => {
+      if (!isSiteData(siteData)) throw new Error("Invalid Site Data Shape!");
+
+      if (del) {
+        await delSite(siteData);
+      } else {
+        // check if cron is same if not then reschedule cron
+        await scheduleShot(siteData);
+      }
+      return siteData;
+    },
+    onMutate: async ({ siteData, del }) => {
+      if (!isSiteData(siteData)) throw new Error("Invalid Site Data Shape!");
+
+      await queryClient.cancelQueries({ queryKey: ["sites"] });
+      const previousSites = queryClient.getQueryData<siteData[]>(["sites"]);
+
+      if (del) {
+        // Filter out site on delete
+        queryClient.setQueryData<siteData[]>(["sites"], (allSites) =>
+          allSites?.filter((currSite) => currSite.site !== siteData.site),
+        );
+        return previousSites;
+      }
+      // Include site to cache on add
+      else {
+        function setQueryDataFn(siteDataArr: siteData[]) {
+          queryClient.setQueryData<siteData[]>(["sites"], siteDataArr);
+        }
+
+        // Site did not previously exist; User is adding a new site
+        if (!previousSites?.some((s) => s.site! == siteData.site!)) {
+          setQueryDataFn([...(previousSites || []), siteData]);
+          return previousSites;
+        }
+
+        // Site exists; Check if it is inactive or has cron change.
+        const pSite = previousSites!.find((p) => p?.site == siteData.site)!;
+        const isSameCron = pSite.cron == siteData.cron;
+
+        const newSites = [
+          ...(previousSites || []).filter((p) => p.site != siteData.site),
+          siteData,
+        ];
+
+        // Its same site but different cron -- cron change:  scheduleShot()
+        if (!isSameCron) {
+          // send notification to front end: `Changing cron schedule`
+          setQueryDataFn(newSites);
+        }
+        // Check if site exists but is inactive, scheduleShot will reactivate;
+        else if (!pSite.active) {
+          // send notification to frontend: `reactivating site`
+          setQueryDataFn(newSites);
+        }
+
+        // The exact same site and schedule exists, throw error;
+        if (isSameCron && !!pSite.active)
+          throw new Error("Site Exists, Change cron instead!");
+
+        return previousSites;
+      }
+    },
+    onError: (_error, _site, context) => {
+      queryClient.setQueryData(["sites"], context);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["sites"] });
+    },
+  });
+
+  function addSite(siteData: siteData) {
+    return mutateSite.mutateAsync({ siteData });
+  }
+
+  function deleteSite(siteData: siteData) {
+    return mutateSite.mutateAsync({ siteData, del: true });
+  }
+
+  return {
+    addSite, //Q: I reckon I can still do await site?
+    deleteSite, // Q: this requires await deleteSite? //Both return Promise<siteData>
+    deleteSiteError: mutateSite.error,
+    deletingSite: mutateSite.isPending,
+    resetDeleteSite: mutateSite.reset,
+  };
+}
+
+export function useQueryNotes() {
+  const notesQuery = useQuery<userNotes, Error>({
+    queryKey: ["notes"],
+    queryFn: async () => {
+      const notes = await getNotes();
+      if (!isNote(notes)) throw new Error("Failed to retrieve Notes!");
+      return notes;
+    },
+    staleTime: 1000 * 60 * 60,
+  });
+
+  return {
+    notesLoading: notesQuery.isLoading,
+    notesError: notesQuery.error,
+    notesData: notesQuery.data,
+    notesFetching: notesQuery.isFetching,
+    notesRefetch: notesQuery.refetch,
+  };
+}
+
+export function useMutateNotes() {
+  const queryClient = useQueryClient();
+
+  const notesMutate = useMutation<
+    userNotes,
+    Error,
+    userNotes,
+    userNotes | undefined
+  >({
+    // later can make notes per site;
+    mutationFn: async (userNotes) => {
+      let notes;
+
+      notes = await setNotes(userNotes!);
+
+      if (!isNote(notes)) throw new Error("Failed to retrieve Notes from DB");
+      return notes;
+    },
+    onMutate: async (userNotes) => {
+      await queryClient.cancelQueries({ queryKey: ["notes"] });
+      const prevNotes = queryClient.getQueryData<userNotes>(["notes"]);
+
+      queryClient.setQueryData<userNotes>(["notes"], userNotes);
+
+      return prevNotes;
+    },
+    onError: (_error, _site, context) => {
+      queryClient.setQueryData(["notes"], context);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["notes"] });
+    },
+  });
+
+  function setNotesMutation(userNotes: userNotes) {
+    return notesMutate.mutateAsync(userNotes);
+  }
+
+  return {
+    setNotesMutation,
+    notesError: notesMutate.error,
+    notesMutating: notesMutate.isPending,
+    notesReset: notesMutate.reset,
+  };
+}
+
+export function useQueryNotifications() {
+  const query = useInfiniteQuery<
+    notificationData,
+    Error,
+    InfiniteData<notificationData>,
+    [string],
+    { id?: number; next: boolean }
+  >({
+    queryKey: ["notifications"],
+    queryFn: async ({ pageParam }) => {
+      const res = await getNoti(pageParam);
+
+      if (!res) throw new Error("No notifications returned");
+
+      if (!isNotificationData(res))
+        throw new Error("Invalid notification data shape!");
+
+      return res;
+    },
+    initialPageParam: {
+      id: undefined,
+      next: true,
+    },
+    getNextPageParam: (lastPage) => ({
+      id: lastPage.nextCursor,
+      next: true,
+    }),
+    getPreviousPageParam: (firstPage) => ({
+      id: firstPage.prevCursor,
+      next: false,
+    }),
+  });
+
+  return {
+    notifications: query.data,
+    notificationsLoading: query.isLoading,
+    notificationsError: query.error,
+    fetchNextNotifications: query.fetchNextPage,
+    fetchPrevNotifications: query.fetchPreviousPage,
+    notificationsRefetch: query.refetch,
+  };
+}
+
+export function useMutateNotifications() {
+  const queryClient = useQueryClient();
+
+  const notiMutation = useMutation<
+    number[] | undefined,
+    Error,
+    notificationMutation,
+    InfiniteData<notificationData> | undefined
+  >({
+    mutationFn: async ({ ids, del, read, readAll }) => {
+      let res_ids;
+      if (del) res_ids = await delNoti({ ids });
+      else if (read) res_ids = await readNoti({ ids, readAll });
+
+      return res_ids;
+    },
+
+    onMutate: async ({ ids, del, read, readAll }) => {
+      // Normalise the ids to array
+      let nIds = Array.isArray(ids) ? ids : [ids];
+      nIds = nIds.filter(Boolean)!;
+
+      // if it's not a set of notifications (ids) or all: throw
+      if (!nIds.length && !(read && readAll))
+        throw new Error(
+          "You must select a notification to perform read or delete",
+        );
+
+      await queryClient.cancelQueries({ queryKey: ["notifications"] });
+      const prevData = queryClient.getQueryData<InfiniteData<notificationData>>(
+        ["notifications"],
+      );
+
+      queryClient.setQueryData<InfiniteData<notificationData, unknown>>(
+        ["notifications"],
+        (oldData) => {
+          if (!oldData) return oldData;
+
+          return {
+            ...oldData,
+            pages: oldData.pages.map((page) => ({
+              ...page,
+              notifications: del
+                ? // When del remove notifications
+                  page.notifications.filter((n) => !nIds.includes(n.id))
+                : //when read transform notifications setting unread (by nIds) to false;
+                  page.notifications.map((n) =>
+                    readAll
+                      ? { ...n, unread: false }
+                      : nIds.includes(n.id)
+                        ? { ...n, unread: false }
+                        : n,
+                  ),
+            })),
+          };
+        },
+      );
+
+      return prevData;
+    },
+    onError: (_error, _variables, context) => {
+      queryClient.setQueryData(["notifications"], context);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
+
+  function deleteNotifications({ ids }: notificationMutation) {
+    return notiMutation.mutateAsync({ ids, del: true });
+  }
+
+  function readNotifications({ ids, readAll }: notificationMutation) {
+    return notiMutation.mutateAsync({ ids, read: true, readAll });
+  }
+
+  return {
+    readNotifications,
+    deleteNotifications,
+    notificationMutateError: notiMutation.error,
+    notificationMutatePending: notiMutation.isPending,
+  };
+}
+
+export function useQueryAdminLogs() {
+  const query = useInfiniteQuery<
+    notificationData,
+    Error,
+    InfiniteData<notificationData>,
+    [string],
+    { id?: number; next: boolean }
+  >({
+    queryKey: ["adminLogs"],
+    queryFn: async ({ pageParam }) => {
+      const res = await getNoti({ ...pageParam, adminLogs: true });
+
+      if (!res) throw new Error("No adminLogs returned");
+
+      if (!isNotificationData(res))
+        throw new Error("Invalid notification data shape!");
+
+      return res;
+    },
+    initialPageParam: {
+      id: undefined,
+      next: true,
+    },
+    getNextPageParam: (lastPage) => ({
+      id: lastPage.nextCursor,
+      next: true,
+    }),
+    getPreviousPageParam: (firstPage) => ({
+      id: firstPage.prevCursor,
+      next: false,
+    }),
+  });
+
+  return {
+    adminLogs: query.data,
+    adminLogsError: query.error,
+    adminLogsLoading: query.isLoading,
+    fetchNextAdminLogs: query.fetchNextPage,
+    fetchPrevAdminLogs: query.fetchPreviousPage,
+    adminLogsRefetch: query.refetch,
+  };
+}
+
+export function useMutateAdminLogs() {
+  const queryClient = useQueryClient();
+
+  const notiMutation = useMutation<
+    number[] | undefined,
+    Error,
+    notificationMutation,
+    InfiniteData<notificationData> | undefined
+  >({
+    mutationFn: async ({ ids, del, read, readAll }) => {
+      let res_ids;
+      if (del) res_ids = await delNoti({ ids, adminLogs: true });
+      else if (read)
+        res_ids = await readNoti({ ids, readAll, adminLogs: true });
+
+      return res_ids;
+    },
+
+    onMutate: async ({ ids, del, read, readAll }) => {
+      // Normalise the ids to array
+      let nIds = Array.isArray(ids) ? ids : [ids];
+      nIds = nIds.filter(Boolean)!;
+
+      // if it's not a set of adminLogs (ids) or all: throw
+      if (!nIds.length && !(read && readAll))
+        throw new Error(
+          "You must select a notification to perform read or delete",
+        );
+
+      await queryClient.cancelQueries({ queryKey: ["adminLogs"] });
+      const prevData = queryClient.getQueryData<InfiniteData<notificationData>>(
+        ["adminLogs"],
+      );
+
+      queryClient.setQueryData<InfiniteData<notificationData, unknown>>(
+        ["adminLogs"],
+        (oldData) => {
+          if (!oldData) return oldData;
+
+          return {
+            ...oldData,
+            pages: oldData.pages.map((page) => ({
+              ...page,
+              notifications: del
+                ? // When del remove notifications
+                  page.notifications.filter((n) => !nIds.includes(n.id))
+                : //when read transform notifications setting unread to false (by nIds);
+                  page.notifications.map((n) =>
+                    readAll
+                      ? { ...n, unread: false }
+                      : nIds.includes(n.id)
+                        ? { ...n, unread: false }
+                        : n,
+                  ),
+            })),
+          };
+        },
+      );
+
+      return prevData;
+    },
+    onError: (_error, _variables, context) => {
+      queryClient.setQueryData(["adminLogs"], context);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["adminLogs"] });
+    },
+  });
+
+  function deleteNotifications({ ids }: notificationMutation) {
+    return notiMutation.mutateAsync({ ids, del: true });
+  }
+
+  function readNotifications({ ids, readAll }: notificationMutation) {
+    return notiMutation.mutateAsync({ ids, read: true, readAll });
+  }
+
+  return {
+    readNotifications,
+    deleteNotifications,
+    notificationMutateError: notiMutation.error,
+    notificationMutatePending: notiMutation.isPending,
+  };
+}
+
+export function useQueryAdminNotifications() {
+  // QueryKey difference
+}
+
+export function useMutateAdminNotifications() {
+  // Query key difference;
+}
+
 // ===========> Helpers
 const isShotData = (shot: unknown): shot is shotData =>
   typeof shot === "object" &&
@@ -442,7 +805,10 @@ const isNotUserShots = (shotsQueryData: any) =>
       typeof shotsQueryData.prevCursor !== "number"));
 
 const isAppCron = (cron: any): cron is { cron: string } =>
-  "cron" in cron && typeof cron.cron == "string";
+  typeof cron == "object" &&
+  cron != null &&
+  "cron" in cron &&
+  typeof cron.cron == "string";
 
 const isSiteData = (site: unknown): site is siteData =>
   typeof site === "object" &&
@@ -453,3 +819,21 @@ const isSiteData = (site: unknown): site is siteData =>
   typeof site.cron === "string" &&
   "active" in site &&
   typeof site.active === "boolean";
+
+const isNote = (note: any): note is userNotes => {
+  return (
+    typeof note == "object" &&
+    note != null &&
+    "title" in note &&
+    "content" in note
+  );
+};
+
+const isNotificationData = (nD: any): nD is notificationData => {
+  return (
+    typeof nD == "object" &&
+    "notifications" in nD &&
+    Array.isArray(nD.notifications) &&
+    !isNaN(nD.prevCursor)
+  );
+};

@@ -11,13 +11,15 @@ export async function POST(req: Request) {
 
     const { payload } = await jose.jwtVerify(token, secret);
 
-    const { msg, user } = await req.json();
+    //  { msg, title, site, cron, users, danger, userLog } -- assumes adminLog = true if !userLog
+    const notiData = await req.json();
+    const { msg, userLog } = notiData || {};
 
-    if (!msg)
-      throw new Error("Worker sent empty 'msg' to setNotification.");
+    const log = userLog ? { userLog } : { adminLog: true };
 
-    const u = user ? { user } : { logError: true }; //optionally log to user and not admin;
-    const noti = { msgData: { msg, danger: true }, ...u };
+    if (!msg) throw new Error("Worker sent empty 'msg' to setNotification.");
+
+    const noti = { notiData, ...{ log } };
 
     const { error } = await setNotification(noti);
     if (error) throw new Error(String(error));

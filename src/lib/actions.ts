@@ -24,6 +24,11 @@ import {
   deleteShot,
   getDownloadShotKeys,
   getCrons,
+  getUserNotes,
+  setUserNotes,
+  getNotification,
+  readNotification,
+  setNotification,
 } from "./server";
 import { delAccountRate, logRate, sessionRate } from "./redis.js";
 import {
@@ -31,7 +36,14 @@ import {
   encodeHexLowerCase,
 } from "@oslojs/encoding";
 import { sha256 } from "@oslojs/crypto/sha2";
-import { appCrons, downloadProps, range, userData } from "./types";
+import {
+  appCrons,
+  downloadProps,
+  notificationQuery,
+  range,
+  userData,
+  userNotes,
+} from "./types";
 import * as jose from "jose";
 import { safeCron, safeRange, safeSite } from "./utils";
 import { cronNameFromValue } from "./dateformatter";
@@ -69,7 +81,7 @@ export async function validateSession() {
 
   const token = (await getToken(cookie))!;
 
-  const { user, joined, memberTier } = await getSession({ token });
+  const { user, joined, memberTitle, tier, uid } = await getSession({ token });
   if (!user) return { error: "Unknown user" };
 
   //rateLimit is used to renew cookie expiration
@@ -81,10 +93,11 @@ export async function validateSession() {
 
     const { error: e1 } = await getSession({ token, expires });
 
-    if (e1) console.error({ error: e1 });
-    else await setCookie({ name: "session", cookie, expires });
+    if (e1) return { error: e1 };
+
+    await setCookie({ name: "session", cookie, expires });
   }
-  return { user, joined, memberTier };
+  return { user, joined, memberTitle, tier, uid };
 }
 
 //--------> User Account Management
@@ -121,11 +134,14 @@ export async function signUser({ username, password, siteData }: signUser) {
   if (error || !cookie) return { error };
 
   //update visitorFp function: update db to signed
-
-  await setCookie({ name: "session", cookie });
-  if (safeSD) {
-    const { error } = await scheduleShot(safeSD);
-    if (error) return { error };
+  try {
+    await setCookie({ name: "session", cookie });
+    if (safeSD) {
+      await scheduleShot(safeSD);
+    }
+  } catch (e: any) {
+    console.error(e);
+    return { error: e.message };
   }
   return { error: null };
 }
@@ -133,7 +149,7 @@ export async function signUser({ username, password, siteData }: signUser) {
 export async function getUserData(): Promise<userData> {
   // here I'll collect all the info needed to display in frontend for an active session
   // notifications: InfiniteQuery; notepad, will have own functions.
-  const { user, joined, memberTier } = await validateSession();
+  const { user, joined, memberTitle } = await validateSession();
 
   if (!user) {
     // User is not logged in visitor
@@ -145,8 +161,9 @@ export async function getUserData(): Promise<userData> {
   }
 
   const { maxCrons, userSites, error } = await getUserSites({ user });
+  if (error) throw new Error(error);
 
-  return { user, joined, maxCrons, userSites, memberTier, error };
+  return { user, joined, maxCrons, userSites, memberTitle };
 }
 
 export async function getNotepad(update?: "update") {}
@@ -189,7 +206,7 @@ export async function cancelDeleteAccount() {
 //----------> Shots management
 export async function scheduleShot(safeSD: siteData) {
   //Used to set and reactivate crons.
-
+  // Throws are handled in reactQuery
   const { user, error: e0 } = await validateSession();
   if (e0) return { error: e0 };
 
@@ -199,44 +216,44 @@ export async function scheduleShot(safeSD: siteData) {
   const SDprops = { safeSD, user, del: false, re: false, ...safeSD };
 
   //updateShotSchema checks for false safeSD -- important
-  const { saferSite, error: e1 } = await updateShotSchema(SDprops);
-  if (e1) return { error: e1 };
+  const { re, saferSite, error: e1 } = await updateShotSchema(SDprops);
+  if (e1) throw new Error(e1);
+  if (re) reactivateCron(safeSD);
 
   const { error: e2 } = await updateUserSites(SDprops);
-  if (e2) return { error: e2 };
+  if (e2) throw new Error(e2);
 
-  const { error: e3, updWorker } = await updateCronTable(SDprops);
-  if (e3) return { error: e3 };
+  const { error: e3, addSchedule } = await updateCronTable(SDprops);
+  if (e3) throw new Error(e3);
 
-  if (!updWorker) return { error: null };
-
-  const { error: e4 } = await updateWorker(SDprops);
-
-  return { error: e4 };
+  if (addSchedule) {
+    const { error: e4 } = await updateWorker(SDprops);
+    if (e4) throw new Error(e4);
+  }
 }
 
 export async function reactivateCron(safeSD: siteData) {
   //Calls updateUserSites -> sets site to active; updateCronTable -> will then reinsert cronData or cron.
   const { error: e1, user } = await validateSession();
-  if (e1) return { error: e1 };
+  if (e1) throw new Error(e1);
 
   safeSD = (await getSafeSD(safeSD))!;
-  if (!safeSD) return { error: "Unsafe parameters" };
+  if (!safeSD) throw new Error("Unsafe parameters");
 
   const reProps = { safeSD, user, del: false };
 
   //e2 returns error if user's maxCrons has been reached.
   const { error: e2 } = await updateUserSites({ ...reProps, re: true });
-  if (e2) return { error: e2 };
+  if (e2) throw new Error(e2);
 
   //handles userSite.inactive when maxAppCrons is reached
   const { error: e3 } = await updateCronTable({ ...reProps });
-  if (e3) return { error: e3 };
+  if (e3) throw new Error(e3);
 
   //handles cronTable.del and userSite.inactive when maxWorkerCrons is reached
   const { error: e4 } = await updateWorker({ ...reProps, cron: safeSD.cron });
 
-  return { error: e4 };
+  throw new Error(e4);
 }
 
 export async function deactivateCron(site: string, cron: string) {
@@ -254,9 +271,9 @@ export async function deactivateCron(site: string, cron: string) {
   const { error: e1 } = await setSiteInactive({ ...safeSD, user });
   if (e1) return { error: e1 };
 
-  const { error: e2, delWorker } = await updateCronTable({ ...delCronProps });
+  const { error: e2, delSchedule } = await updateCronTable({ ...delCronProps });
 
-  if (!delWorker) return { error: e2 };
+  if (!delSchedule) return { error: e2 };
   // if (e2) return { error: e2 };
 
   const { error: e3 } = await updateWorker({ ...delCronProps });
@@ -266,30 +283,31 @@ export async function deactivateCron(site: string, cron: string) {
 
 export async function delSite(safeSD: siteData) {
   //This will delete all shot records;
+  // Throws are handled in reactQuery;
 
   const { user, error: e1 } = await validateSession();
-  if (e1) return { error: e1 };
+  if (e1) throw new Error(e1);
 
   safeSD = (await getSafeSD(safeSD))!;
-  if (!safeSD) return { error: "Unsafe parameters" };
+  if (!safeSD) throw new Error("Unsafe parameters");
 
   const delProps = { safeSD, user, del: true, re: false, ...safeSD };
 
   const { error: e2 } = await updateShotSchema(delProps);
-  if (e2) return { error: e2 };
+  if (e2) throw new Error(e2);
 
   const { error: e3 } = await updateUserSites(delProps);
-  if (e3) return { error: e3 };
+  if (e3) throw new Error(e3);
 
   // removes site from cronData array
-  const { error: e4, delWorker: dW } = await updateCronTable(delProps);
+  const { error: e4, delSchedule: dW } = await updateCronTable(delProps);
 
   if (dW) {
     const { error: e5 } = await updateWorker(delProps);
-    if (e5) return { error: e5 };
+    if (e5) throw new Error(e5);
   }
 
-  if (e4) return { error: e4 };
+  if (e4) throw new Error(e4);
 }
 
 export async function testSite() {
@@ -370,15 +388,15 @@ export async function getCronSchedules(): Promise<any> {
 
 export async function delShot({ ids, site }: delShotType) {
   //deletes a single shot
-  if (!ids || !site) return { error: "Missing params!" };
+  if (!ids || !site) throw new Error("Missing params!");
 
   const { user } = await validateSession();
-  if (!user) return { error: "Unknown User!" };
+  if (!user) throw new Error("Unknown User!");
 
-  const { error } = await deleteShot({ user, ids, site });
-  if (error) return { error };
+  const { count, error } = await deleteShot({ user, ids, site });
+  if (error) throw new Error(error);
 
-  return { error: null };
+  return count;
 }
 
 // records viewed shots: Errors caught in reactQuery.
@@ -403,6 +421,91 @@ export async function getUnviewedIds() {
   if (!allSitesUnvieweds) return { error: "Could not get unvieweds" + error };
 
   return { allSitesUnvieweds };
+}
+
+export async function getNotes() {
+  // Should not call repeatedly, only once on mount then setNotes will be called on change to sync DB.
+  const { uid } = await validateSession();
+  if (!uid) throw new Error("In getNotes; Invalid Session");
+
+  const { error, title, content } = await getUserNotes(uid);
+  if (error) throw new Error(error);
+
+  return { title, content };
+}
+
+export async function setNotes(userNotes: userNotes) {
+  const { uid: uuid, ...rest } = await validateSession();
+  if (!uuid) throw new Error("In setNotes: Invalid session");
+
+  const { error, title, content } = await setUserNotes({ uuid, ...userNotes });
+  if (error) throw new Error(error);
+
+  return { title, content };
+}
+
+// No write notification action available to user -- But I reckon it should be available to admin;
+export async function setNoti({}) {
+  // Admins can write notifications to users
+  return "Not implemented yet.";
+}
+
+export async function delNoti({ ids, adminLogs }: notificationQuery) {
+  // e_id can be an array of notifications 'e_id' to be deleted
+
+  const { user, tier } = await validateSession();
+  if (!user) throw new Error("Unknown User!");
+
+  const adminLog = !!adminLogs && (tier || 0) >= 3;
+
+  const notiData = { ids, user };
+  const { ids: res_ids, error } = await setNotification({
+    notiData,
+    adminLog,
+    del: true,
+  });
+
+  if (error) throw new Error(error);
+
+  return res_ids;
+}
+
+export async function getNoti({ id, next, adminLogs }: notificationQuery) {
+  //You can send undefined id and next and get last readNotification id or start from unread notifications
+
+  const { user, tier } = await validateSession();
+  if (!user) throw new Error("Unknown User!");
+
+  const adminRole = !!adminLogs && (tier || 0) >= 3;
+
+  const { notificationData, error } = await getNotification({
+    user,
+    adminRole,
+    next,
+    id,
+  });
+  if (error) throw new Error(error);
+
+  return notificationData;
+}
+
+export async function readNoti({ ids, adminLogs, readAll }: notificationQuery) {
+  //can pass array to e_id to read a bunch of notifications;
+
+  const { user, tier } = await validateSession();
+  if (!user) throw new Error("Unknown User!");
+
+  const adminRole = !!adminLogs && (tier || 0) >= 3;
+
+  const { ids: res_ids, error } = await readNotification({
+    user,
+    adminRole,
+    readAll,
+    ids,
+  });
+  if (error) throw new Error(error);
+
+  return res_ids;
 }
 
 //-----------> Helpers

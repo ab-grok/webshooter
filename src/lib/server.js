@@ -1,15 +1,25 @@
 //To do:
 //Create notepad:jsonb r/w action
 //Create changeAdmin({del});
+// Create a notification system where db notifications flash to user as they come
+// -- Can send notification message to client side
+
 "use server";
 
 import bcrypt from "bcryptjs";
 import postgres, { Sql } from "postgres";
 import { v4 } from "uuid";
-import { tier, unviewedType, shotData, downloadProps } from "./types";
+import {
+  title,
+  unviewedType,
+  shotData,
+  notificationData,
+  downloadProps,
+} from "./types";
 import { createCookie, createJWT, getToken } from "./actions";
 import { cronNameFromValue, formatDate, isDate } from "./dateformatter";
 import { safeSite } from "./utils";
+import { promises } from "node:dns";
 
 const db = postgres(process?.env?.DB_CONN, {
   debug: (connection, query, params) => {
@@ -24,12 +34,9 @@ const db = postgres(process?.env?.DB_CONN, {
 export async function makeEntry(shotData) {
   //Id used for removing `failed shot` notifications.
   //sets prevId as fileData when duplicate is found.
+  const { shotKey, htmlKey, site, user, cron, id } = shotData;
   try {
-    const dateStr = formatDate(new Date());
-
-    const { shotKey, htmlKey, site, user, id } = shotData;
-    if (!shotKey || !htmlKey || !user || !site)
-      throw { error: "Missing params" };
+    if (!shotKey || !htmlKey || !user || !site) throw "Missing params";
 
     const sS = safeSite(site, "noDots");
     const u = db(user);
@@ -53,19 +60,24 @@ export async function makeEntry(shotData) {
 
     if (!id1) throw { error: "in makeEntry. insert failed!" };
 
-    //remove "failed attempt" notification that was set when retrieving users' siteData
-    const noti = { msgData: { id }, user, del: true };
-    const { error } = await setNotification(noti);
-    if (error) throw { error: error };
+    // //remove "failed attempt" notification that was set when retrieving users' siteData
+    // const noti = { notiData: { id, user }, userLog: true, del: true };
+    // const { error } = await setNotification(noti);
+    // if (error) throw error;
 
     return { error: null };
   } catch (e) {
     console.error(`Error in makeEntry: `, e);
 
-    const msgData = { msg: JSON.stringify(e), danger: true };
-    const noti = { msgData, logError: true };
-    await setNotification(noti); //I reckon when unawaited, to not block program flow, it executes regardless?
-    return { error: "Error in makeEntry: " + (e.error || "") };
+    const notiData = {
+      msg: typeof e == "string" ? e : JSON.stringify(e),
+      title: "Error storing shot!",
+      danger: true,
+      ...shotData, // site, cron, user
+    };
+    const noti = { notiData, adminLog: true };
+    await setNotification(noti);
+    return { error: "Error in makeEntry: " + (e?.message || e) };
   }
 }
 
@@ -180,7 +192,8 @@ export async function getCronSites(cronValue) {
   try {
     const readySites = [];
     let errLogs = [];
-    let id = Math.floor(Math.random() * 1000000);
+    let ids;
+    // let id = Math.floor(Math.random() * 1000000);
     let userInactivePeriod = new Date();
     userInactivePeriod.setMonth(userInactivePeriod.getMonth() - 3);
 
@@ -196,8 +209,13 @@ export async function getCronSites(cronValue) {
     if (!cD?.length || (cD?.length == 1 && !cD?.[0]?.site)) {
       //cronData is empty; Logs and deletes
       const msg = `in getCronSites. Cron schedule '${cronValue}' does not exist or has no sites. Running cleanup!`;
-      const eLog = { msgData: { msg }, logError: true };
-      setNotification(eLog);
+      const notiData = {
+        msg,
+        title: "Cron has no sites",
+        cron: cronValue,
+      };
+
+      await setNotification({ notiData, userLog: true, adminLog: true });
       console.error(msg);
 
       await db`delete from private.crons where cron ->> 'cronValue' = ${cronValue}`;
@@ -227,40 +245,42 @@ export async function getCronSites(cronValue) {
         lastLog,
       });
 
-      //if user is unloggd past 3 months: set user sites and cron inactive & deleted;
+      //if user is unlogged past 3 months: set user sites and cron inactive & deleted;
       if (!lastLog || userInactivePeriod > new Date(lastLog)) {
         const msg = `User signed out over 3 months! Cron: '${cronValue}' on Site: '${site}' and its shots have been purged!`;
-        setNotification({ msgData: { msg, danger: true }, user });
+        const notiData = { msg, danger: true, site, cron, user };
+        await setNotification({ notiData, userLog: true });
         console.log(msg, lastLog);
 
         const safeSD = { site, cron: cronValue, range, user };
         const updCron = { safeSD, user, del: true };
 
         const { error: delSitesErr } = await setSiteInactive(safeSD);
-        const { delWorker, error: delCronErr } = await updateCronTable(updCron);
+        const { delSchedule, error: delCronErr } =
+          await updateCronTable(updCron);
 
-        let delWorkerErr;
-        if (delWorker) {
+        let delScheduleErr;
+        if (delSchedule) {
           console.error("Tried to call updateWorker");
           // const { error: e1 } = await updateWorker({ ...safeSD, del: true });
-          // delWorkerErr = e1;
+          // delScheduleErr = e1;
         }
 
         userPurged = true;
 
-        if (delSitesErr || delCronErr || delWorkerErr) {
+        if (delSitesErr || delCronErr || delScheduleErr) {
           erred = true;
 
           const errorsArr = Object.entries({
             delSitesErr,
             delCronErr,
-            delWorkerErr,
+            delScheduleErr,
           });
           const errors = Object.fromEntries(
             errorsArr.filter(([key, val]) => Boolean(val)),
           );
 
-          errLogs.push({ user, cron, ...errors });
+          errLogs.push({ user, cron, site, ...errors });
         }
       }
 
@@ -269,7 +289,9 @@ export async function getCronSites(cronValue) {
       if (delPrevErr) {
         //mutate "errorLogs" to include delPrevErr;
         erred = true;
-        const thisLog = errLogs.find((e) => e?.user == user) || { user, cron };
+        const siteData = { user, cron, site };
+        const thisLog = errLogs.find((e) => e?.user == user) || siteData;
+
         errLogs = [
           ...errLogs.filter((e) => e?.user != user),
           { ...thisLog, delPrevErr },
@@ -280,27 +302,49 @@ export async function getCronSites(cronValue) {
 
       //preemptively log failed shot -- will be removed on successful write;
       const msg = `Failed shot! Cron '${JSON.stringify(cron)}' on site '${site}' ran on '${formatDate(new Date())}'`;
-      const msgData = { msg, danger: true, id };
-      const { id: id1 } = await setNotification({ msgData, user });
+      const notiData = {
+        msg,
+        danger: true,
+        site,
+        title: "Failed shot",
+        cron,
+        user,
+      };
+      const { ids: i } = await setNotification({ notiData, userLog: true });
+      ids = i;
 
       console.log(
-        `Sent Preemptive 'failed shot' message: set ID: '${id}', noti ID: '${id1}' `,
+        `Sent Preemptive 'failed shot' message; returnedIds: ${JSON.stringify(ids)} `,
       );
 
       readySites.push({ user, site, range });
     }
 
     //Logs per user errors if they exist. Logging to Admin will be removed in future versions.
-    errLogs?.forEach((err) => {
-      const msgData = { msg: JSON.stringify(err), danger: true };
-      setNotification({ msgData, user: err.user, logError: true });
+    const logPromises = errLogs?.map((err) => {
+      const { user, cron, site, ...rest } = err || {};
+      const notiData = {
+        msg: JSON.stringify(err),
+        cron,
+        site,
+        title: "Error while retrieving site",
+        user,
+        danger: true,
+      };
+      return setNotification({ notiData, userLog: true, adminLog: true });
     });
 
-    return { readySites, id };
+    await Promise.all(logPromises);
+
+    return { readySites, ids };
   } catch (e) {
     console.error("error in getCronSites: ", e);
-    const eLog = { msgData: { msg: JSON.stringify(e) }, logError: true };
-    setNotification(eLog);
+    const notiData = {
+      msg: JSON.stringify(e),
+      title: "Error getting sites",
+      cron: cronValue,
+    };
+    await setNotification({ notiData, adminLog: true });
     return { error: e };
   }
 }
@@ -314,6 +358,16 @@ export async function updateShotSchema({ site, user, del }) {
     const saferSite = safeSite(site, "noDots");
     if (!saferSite) throw { error: "Unsafe site: " + site };
     const { tableName, userSites } = await getUserSites({ user });
+
+    //If it is existing site, then update its cron
+    const safeSite = saferSite(site);
+    if (userSites?.find((u) => u.site == safeSite)) {
+      console.log(
+        "Site already Exists And is Active. Change Schedule Instead!",
+      );
+      // Set notification and send to client
+      return { re: true, saferSite, user };
+    }
 
     const u = db(user);
     const htmlCol = db(saferSite + "_html_key");
@@ -417,75 +471,107 @@ export async function updateUserSites({ safeSD, user, del, re }) {
 }
 
 export async function updateCronTable({ safeSD, user, del }) {
-  //Table structure: cron: {cronName, cronValue}, cronData: {user, range}[].
-  //canAddCron: checks max app crons is not reahed -- 5 right now; Returns {delWorker: true} indicates to run del in updWorker().
+  //Table structure: cron: {cronName, cronValue}, cronData: {site, user}[].
+  //canAddCron: checks max app crons is not reahed -- 5 right now; Returns {delSchedule: true} indicates to run del in addSchedule().
 
   //Retroactively deletes inactive user crons per invocation (not an immediate delete);
   //if on sign, Call after updateUserSites, as that potentially throws errors (user's maxCron), which this depends on.
 
+  const { cron: cronValue, site, range } = safeSD;
   try {
-    const { cron: cronValue, site, range } = safeSD;
+    // used in cron schdule change case where, only site exists in a previous cron schedule
+    let delSchedule = false;
     const cronName = cronNameFromValue(cronValue);
     const cronData = { user, site, ...(range ? { range } : {}) };
 
-    const [res1] = await db`select count(cron) from private.crons`;
-    const { count } = res1 || {};
+    //check if site exists -- site may exist under a different cron check if sameCron if not update else skip
+    const [res1] =
+      await db`select cron ->> 'cronValue' as "prevCron", "cronData" as "cD" from private.crons where exists (select 1 from unnest("cronData") as "cD" where "cD" ->> 'site' = ${site} and "cD" ->> 'user' = ${user})`;
 
-    const cronCount = count;
+    const { prevCron, cD } = res1 || {};
 
-    //check app crons;
+    // A cron schedule with site exists
+    if (prevCron) {
+      //There is no change to cron schedule -- exit
+      if (prevCron == cronValue)
+        throw { error: "Site already exists in same Schedule!" };
+
+      // the user changed the cron schedule; delete old schedule
+      const [res2] =
+        await db`update private.crons set "cronData" = array(select * from unnest("cronData") as "cD" where not ("cD" ->> 'site' = ${site} and "cD" ->> 'user' = ${user})) where cron ->> 'cronValue' = ${prevCron} returning "cronData" as "cD"`;
+
+      const { cD } = res2 || {};
+      //Check if old schedule has no other sites; then Delete
+      if (!cD?.length) {
+        await db`delete from private.crons where cron ->> 'cronValue' = ${prevCron}`;
+        const { error } = await updateWorker({ cron: prevCron, user, del });
+        if (error) throw error;
+      }
+    }
+
+    // Compute cronCount now that User's site if it existed on a previous schedule potentially had the schedule deleted;
+    const [res3] = await db`select count(cron) from private.crons`;
+    const { count: cronCount } = res3 || {};
+
+    const [res4] =
+      await db`select "maxCrons" from private.settings where id = 1`;
+
+    const { maxCrons } = res4 || {};
+    const canAddCron = cronCount < (maxCrons || 50);
+
+    // Check provided cron schedule if it exists
+    const [res5] =
+      await db`select cron from private.crons where cron ->> 'cronValue' = ${cronValue}`;
+    const { cron: existingCron } = res5 || {};
+
+    //There are no app crons
     if (!cronCount) {
       if (del) throw { error: "No crons found to delete!" };
 
       console.log("in updateCronTable. No crons found. Inserting first cron");
       await db`insert into private.crons (cron, "cronData") values (${{ cronName, cronValue }}::jsonb, array[${cronData}::jsonb])`;
 
-      return { delWorker: false, updWorker: true };
+      return { delSchedule: false, addSchedule: true };
     }
 
-    //App crons > 1; Check for existing same cron
-    const [res2] =
-      await db`select cron from private.crons where cron ->> 'cronValue' = ${cronValue}`;
-    const [res3] =
-      await db`select "maxCrons" from private.settings where id = 1`;
-
-    const { cron } = res2 || {};
-    const { maxCrons } = res3 || {};
-    const sameCron = cron;
-    const canAddCron = cronCount < (maxCrons || 50);
-
     /*
-     * users can still add new sites to same cron but need blocks for adding the same site twice;
-     * I probably check for this in the sessions.ts workflow. confirm
+     * users can still add new sites to same cron but need blocks against adding the same site twice;
+     * -- handled here, if site exitsts in different cron it's deleted, if it exists in same cron function exits
+     * I should probably account for this in the sessions.ts workflow.
+     * -- to confirm!
      */
 
-    if (!sameCron) {
-      //cron is new
+    if (!existingCron) {
+      //App crons > 1; Check for existing same cron
+      //cron is new or is an update
+
       if (del) throw { error: "Cron does not exist!" };
 
       //new or reactivating site can't get cron schedule, so must set site inactive
       if (!canAddCron) throw { error: "App maxCrons reached." };
 
+      // Can get a schedule
       await db`insert into private.crons (cron, "cronData") values (${{ cronName, cronValue }}::jsonb, array[${cronData}::jsonb])`;
-      return { updWorker: true };
+
+      return { addSchedule: true };
     } else if (del) {
-      //deleting an existing cron
-      const [res4] =
+      // Passed Cron exists; deleting an existing cron
+      const [res6] =
         await db`update private.crons set "cronData" = array(select c from unnest("cronData") as c where not (c ->> 'site' = ${site} and c ->> 'user' = ${user})) where cron ->> 'cronValue' = ${cronValue} returning "cronData"`;
 
-      const { cronData } = res4 || {};
+      const { cronData } = res6 || {};
 
       if (!cronData?.length || (cronData?.length == 1 && !cronData[0])) {
-        //no more sites in cron schedule;
+        //no more sites in cron schedule; delete from aws or schedule does not exist
         await db`delete from private.crons where cron ->> 'cronValue' = ${cronValue}`;
-        return { delWorker: true };
+        return { delSchedule: true };
       }
     } else {
-      //sameCron && !del: Check if user's site is in schedule else add.
+      //existingCron && !del: Check if user's site is in schedule else add.
       await db`update private.crons set "cronData" = case when exists (select 1 from unnest("cronData") as c where c ->> 'site' = ${site} and c ->> 'user' = ${user}) then "cronData" else array_append("cronData", ${cronData}::jsonb) end where cron ->> 'cronValue' = ${cronValue}`;
     }
 
-    return { delWorker: false, updWorker: false };
+    return { delSchedule: false, addSchedule: false };
   } catch (e) {
     //if adding cron (!del): set userSite.inactive; del presumes userSites().del has already run
     const e0 = "In updateCronTable. Couldn't add cron to table.";
@@ -498,7 +584,15 @@ export async function updateCronTable({ safeSD, user, del }) {
 
     if (!del) await setSiteInactive(safeSD);
 
-    await setNotification({ msgData: { msg }, user });
+    const notiData = {
+      msg,
+      title: "Error adding cron to table",
+      user,
+      site,
+      danger: true,
+      cron: cronValue,
+    };
+    await setNotification({ notiData, userLog: true });
     return { error: e0 + (e.error || "") };
   }
 }
@@ -578,7 +672,14 @@ export async function updateWorker({ cron, user, del }) {
     const e1 =
       e0 + !del ? "Will set site inactive and remove from cronTable" : "";
     const msg = `${e1} user: '${user}', error: '${error}'`;
-    setNotification({ msgData: { msg }, logError: true });
+
+    const notiData = {
+      msg,
+      user,
+      cron,
+      title: "Error updating aws schedule",
+    };
+    await setNotification({ notiData, adminLog: true });
     console.error(msg);
 
     //Assumes the cron/siteData still exists but failed to include in worker: Remove cronTable entry and set siteInactive
@@ -858,23 +959,62 @@ async function getSignedUrls(keys) {
   }
 }
 
-async function setNotes(user) {
+/**
+ * @param {{uuid: string, title: string, content: string}} setNotes
+ * @returns {Promise<{title?: string, content?:string, error?: string}>}
+ */
+export async function setUserNotes({ uuid, title, content }) {
+  // Shape: `id` serial, `uuid` text, `title` text, `content` text, `updatedAt` TIMESTAMPTZ,
   try {
-    if (!user) throw "Missing parameters";
+    if (!uuid) throw "Missing parameters";
 
-    const tb = db(user);
+    const [res1] = await db`select id from private.notes where uuid = ${uuid}`;
+    const { id } = res1 || {};
+
+    if (!id) {
+      //A note did not exist before; Insert
+      const [res2] =
+        await db`insert into private.notes (uuid, title, content, updatedAt) values (${uuid}, ${title}, ${content}, now()) returning *`;
+
+      // `if` irrelevant, should throw if insert fails.
+      const { title, content } = res2 || {};
+      return { title, content };
+    }
+
+    // Note exists; Update
+    const [res2] =
+      await db`update private.notes set title = ${title}, content = ${content}, updatedAt = now() where uuid = ${uuid} returning *`;
+
+    const { title, content } = res2 || {};
+    return { title, content };
+    // should throw if update fails
   } catch (e) {
     console.error("Error in setNotes: ", e);
+    return { error: "Error in setNotes: " + (e.message || e) };
   }
 }
 
-async function getNotes(user) {
+/**
+ *
+ * @param {string} uuid
+ * @returns {Promise<{title?: string, content?:string, error?: string}>}
+ */
+export async function getUserNotes(uuid) {
   try {
-    if (!user) throw "Missing parameters";
+    if (!uuid) throw "Missing parameters";
 
-    const tb = db(user);
+    const [res1] = await db`select * from private.notes where uuid = ${uuid}`;
+
+    // // Not an error, should not treat as such
+    // const {id} = res1 || {};
+    // if (!id) throw "User has no notes"
+    console.log(res1);
+    const { title, content } = res1 || {};
+
+    return { title, content };
   } catch (e) {
-    console.error("Error in setNotes: ", e);
+    console.error("Error in getNotes: ", e);
+    return { error: "Error in getNotes: " + (e.message || e) };
   }
 }
 
@@ -924,6 +1064,10 @@ async function getNotes(user) {
 //   }
 // }
 
+/**
+ * @param {*} param0
+ * @returns {Promise<{count?: number, error?: string}>};
+ */
 export async function deleteShot({ ids, user, site }) {
   //can send an array of shot IDs
   try {
@@ -934,11 +1078,11 @@ export async function deleteShot({ ids, user, site }) {
     const htmlCol = db(safeSite(site, "noDots") + "_html_key");
     const shotCol = db(safeSite(site, "noDots") + "_shot_key");
 
-    const r1 =
-      //SQL ok?
-      await db`delete from public.${u} where id = any(${ids}) returning ${shotCol}`;
+    const [res] =
+      //Q: SQL ok?
+      await db`delete from public.${u} where id = any(${ids}) returning count(id)`;
 
-    if (!r1?.length)
+    if (!res.count)
       throw { error: "No deletions returned from sql, ids: " + ids };
 
     //update usermeta to include deleted shot count
@@ -946,10 +1090,11 @@ export async function deleteShot({ ids, user, site }) {
 
     const shotKeysArr = r1.map((s) => s[shotCol]);
 
-    const { error } = await deleteR2Shot(shotKeysArr);
-    if (error) throw { error: "Could not delete shot" };
+    //Change to aws
+    // const { error } = await deleteR2Shot(shotKeysArr);
+    // if (error) throw { error: "Could not delete shot" };
 
-    return { error: null };
+    return { count: res.count };
   } catch (e) {
     console.error("Error in deleteShot: ", e);
     return { error: `Could not delete shot: ${e.error}` };
@@ -1192,59 +1337,243 @@ export async function setSiteInactive({ site, cron, user }) {
   }
 }
 
-/**
- * @typedef {{id?:number, date?:Date, msg:string, danger?:boolean}} msgData
- * @param {{msgData: msgData, user?:string | string[], del?:boolean, logError?:boolean }} msgData
- * @returns {Promise<{id: number, error: string}>}
- */
-export async function setNotification({ msgData, user, del, logError }) {
-  //need to set structure for object errors
+// /**
+//  * @typedef {{id?:number, date?:Date, msg:string, title:string, danger?:boolean}} notiData
+//  * @param {{notiData: notiData, user?:string | string[], del?:boolean, adminLog?:boolean }} notiData
+//  * @returns {Promise<{id: number, error: string}>}
+//  */
+// export async function previousSetNotification({
+//   notiData,
+//   user,
+//   del,
+//   adminLog,
+// }) {
+//   // Changing from users.notifications:jsonb[] to notifications table
+//   // Table structure : id, title, message, date, danger?, unread
 
-  /* msgData: {id?, date?. msg, danger};
-   * sets notification enmass for users (user[]) or just 1 user (user); sets to Admin 'errorLog: {user, cron, error}' when 'logError = true';
-   * uses same id for a passed array of users -- non unique ids shouldn't pose security problems.
+//   /* notiData: {id?, date?. msg, danger};
+//    * sets notification enmass for users (user[]) or just 1 user (user); sets to Admin 'errorLog: {user, cron, error}' when 'adminLog = true';
+//    * uses same id for a passed array of users -- non unique ids shouldn't pose security problems.
+//    */
+
+//   try {
+//     if (!db) throw { error: "Db uninitialised" };
+
+//     function ID() {
+//       return Math.floor(Math.random() * 1000000);
+//     }
+
+//     const { id: i, date: d, msg, danger } = notiData;
+
+//     //adminLog msg can be object
+//     const message = typeof msg == "string" ? msg.trim() : msg;
+
+//     if (!message && !del) throw { error: "Message missing in delete request!" };
+//     if (del && !i) throw { error: "ID missing in delete request!" };
+
+//     const u = Array.isArray(user) ? user : [user];
+//     const id = i || ID();
+//     const date = d || new Date();
+//     const noti = { id, date, message, danger };
+
+//     if (!del) {
+//       // Insert notification action
+//       u[0] &&
+//         (await db`update private.users set notifications = array_append(notifications, ${noti}::jsonb ) where username = any(${u})`);
+//       adminLog &&
+//         (await db`insert into private."errorLogs" (error, id) values (${{ date, message }}, ${id})`);
+//     } else {
+//       // Delete notification action
+//       u[0] &&
+//         (await db`update private.users set notifications = array(select n from unnest(notifications) as n where n ->> 'id' != ${id}) where username = any(${u})`);
+//       adminLog &&
+//         (await db` delete from private."errorLogs" where id = ${id} `);
+//     }
+
+//     return { id };
+//   } catch (e) {
+//     console.error("Error in notifyEntry: ", e);
+//     return {
+//       error: "Could not set or delete notification. " + (e?.error || ""),
+//     };
+//   }
+// }
+
+/**
+ * @typedef {{ids?:number|number[], user?:string|string[], msg?:string, title?:string, danger?:boolean, site?:string, cron?:string}} notiData
+ * @param {{notiData: notiData, userLog?:boolean, del?:boolean, adminLog?:boolean }}
+ * @returns {Promise<{ids?:number[], error?: string}>}
+ */
+export async function setNotification({ notiData, userLog, adminLog, del }) {
+  // Can add or delete notifications by id in latter
+  // notifications structure : id, title, message, date, danger?, unread
+  // errorLog structure : id, title, message, date, cron, site, users:[], unread
+  //
+
+  /* notiData: {id?, msg, title, danger?, site?, cron?, users};
+   * users used as where clause for enmass notifications (users: user[] | user) when userLog;
+   * users used as error value when adminLog
    */
 
   try {
-    if (!db) throw { error: "Db uninitialised" };
+    let { ids: id, msg, title, danger, cron, site, user } = notiData;
 
-    function ID() {
-      return Math.floor(Math.random() * 1000000);
-    }
+    if (!msg && !del) throw "Message missing and is not a delete request!";
+    //adminLog msg can be object
+    const message = typeof msg == "string" ? msg.trim() : JSON.stringify(msg);
 
-    const { id: i, date: d, msg, danger } = msgData;
+    // function ID() {
+    //   return Math.floor(Math.random() * 1000000);
+    // }
 
-    //logError msg can be object
-    const message = typeof msg == "string" ? msg.trim() : msg;
+    // normalise id as array, as user can select multiple notifications for deletion;
+    const ids0 = Array.isArray(id) ? id : [id];
+    const ids = ids0?.filter(Boolean); //filterout [undefined]
 
-    if (!message && !del) throw { error: "Message missing in delete request!" };
-    if (del && !i) throw { error: "ID missing in delete request!" };
+    if (del && !ids?.length)
+      throw "You must pass 'id' in a 'Delete Notification' request!";
 
+    // Normalise users to array, an array of users can be passed to pass a general notification
     const u = Array.isArray(user) ? user : [user];
-    const id = i || ID();
-    const date = d || new Date();
-    const noti = { id, date, message, danger };
+    // const ids = ids?.length ? ids : [ID()]; // Id is passed on del, else Create a unique Id -- no need for this, id is auto created
 
-    if (!del) {
-      // Insert notification action
-      u[0] &&
-        (await db`update private.users set notifications = array_append(notifications, ${noti}::jsonb ) where username = any(${u})`);
-      logError &&
-        (await db`insert into private."errorLogs" (error, e_id) values (${{ date, message }}, ${id})`);
-    } else {
-      // Delete notification action
-      u[0] &&
-        (await db`update private.users set notifications = array(select n from unnest(notifications) as n where n ->> 'id' != ${id}) where username = any(${u})`);
-      logError &&
-        (await db` delete from private."errorLogs" where e_id = ${id} `);
+    // Handle user notifications table
+    let res1;
+    if (userLog) {
+      // delete exiting notification
+      if (del)
+        res1 =
+          // any(u) as different users may have same id in mass insert.
+          // any(ids) as user may want to delete multiple notifications.
+          await db`delete from private.notifications where id = any(${ids}) and user = any(${u}) returning id`;
+      // Insert user notification
+      if (!del)
+        res1 =
+          // In insert you can put only one user, rows per user so u[0] -- can change to mass insert later
+          await db`insert into private.notifications ( title, message, danger, site, cron, user) 
+          values ( ${title}, ${message}, ${danger}, ${site}, ${cron}, ${u[0]} ) returning id`;
     }
 
-    return { id };
+    // Handle admin error logs table
+    if (adminLog) {
+      if (del)
+        res1 =
+          await db`delete from private."errorLogs" where id = any(${ids}) returning id`;
+      // add a notification
+      if (!del)
+        res1 =
+          await db`insert into private."errorLogs" (title, message, site, cron, users) 
+          values (${title}, ${message}, ${site}, ${cron}, ${u} ) returning id`;
+    }
+
+    const res_ids = res1.map((r) => r.id);
+    return { ids: res_ids };
   } catch (e) {
     console.error("Error in notifyEntry: ", e);
     return {
       error: "Could not set or delete notification. " + (e?.error || ""),
     };
+  }
+}
+
+/**
+ * @param {{ids?:number|number[], user?:string, adminRole?:boolean, readAll?:boolean }}
+ * @returns {Promise<{ids?: number[], error?: string}>}
+ */
+export async function readNotification({ ids, user, adminRole, readAll }) {
+  try {
+    if (!user && !adminRole) throw "Invalid Parameters! Must be admin or user";
+    // if ids is not a number or number array and 'readAll' is false
+    // If is array and array is populated set to eId else wrap value in array
+    ids = Array.isArray(ids) && ids?.[0] ? ids : [ids];
+    // if no value is wraped in array: set to null
+    ids = ids?.length ? ids : null;
+
+    if (!ids || (ids && !ids.length && !readAll))
+      throw "Must pass Notification 'Id' or 'readAll' parameter";
+
+    const clause = ids ? db`where id = any(${ids})` : db``;
+
+    // if !id then assume readAll and perform read on all entries
+    const userClause = ids ? db`and user = ${user}` : db`where user = ${user}`;
+
+    let res1;
+    if (adminRole) {
+      res1 =
+        await db`update private."errorLogs" set unread = false ${clause} returning id`;
+
+      if (res1?.length > 0)
+        await db`update private.settings set "lastReadErrorLogId" = ${Math.max(...ids)}`;
+    }
+    if (!adminRole) {
+      res1 =
+        await db`update private.notifications set unread = false ${clause} ${userClause} returning id`;
+
+      if (res1?.length > 0)
+        await db`update private.users set "lastReadNotificationId" = ${Math.max(...ids)}`;
+    }
+
+    const res_ids = res1.map((r) => r.id) || {};
+    return { ids: res_ids };
+  } catch (e) {
+    console.error("Error in readNotification", e);
+    return { error: "Error in readNotification" + (e?.message || e) };
+  }
+}
+/**
+ * @param {{user:string, adminRole?:boolean, tier?:number, next?:boolean, id?:number|number[] }} user
+ * @returns {Promise<{notificationData?: notificationData, error?: string}>}
+ */
+export async function getNotification({ user, adminRole, next, id }) {
+  //Pass admin and tier for admin logs
+
+  try {
+    if (!user && !adminRole) throw "Invalid Parameters! Must be admin or user";
+
+    let res2;
+    // if adminRole -- fetch from errorLogs
+    if (adminRole) {
+      let clause;
+      // If no Id, get last read Error log or first log
+      if (!id) {
+        const [res1] =
+          await db`select "lastReadErrorLogId" as "lastId" from private.settings where id = 1`;
+        clause = db`id >= ${res1?.lastId || 0}`;
+      } else {
+        // If id then use cursor
+        clause = next ? db`id > ${id}` : db`id < ${id}`;
+      }
+
+      res2 =
+        await db`select * from private."errorLogs" where ${clause} order by id asc limit 20`;
+    }
+    if (!adminRole) {
+      let clause;
+      if (!id) {
+        const [res1] =
+          await db`select "lastReadNotificationId" as "lastId" from private.users where username = ${user}`;
+        clause = db`id >= ${res1?.lastId || 0}`;
+      } else {
+        clause = next ? db`id > ${id}` : db`id < ${id}`;
+      }
+
+      res2 =
+        await db`select * from private.notifications where user = ${user} and ${clause} order by id asc limit 20`;
+    }
+
+    if (!res2?.length) throw "You have no Notifications!";
+
+    const notificationData = {
+      notifications: res2,
+      nextCursor: res2.at(-1)?.id || 0,
+      prevCursor: res2.at(0)?.id || 0,
+      noMoreNext: !!next && res2?.length < 20,
+      noMorePrev: !next && res2?.length < 20,
+    };
+    return { notificationData };
+  } catch (e) {
+    console.error("Error in getNotification", e);
+    return { error: "Error in getNotification" + (e?.message || e) };
   }
 }
 
@@ -1274,7 +1603,7 @@ export async function createSession(password, username, expires) {
 
 /**
  * @param {{token: string, expires?: Date }} args
- * @returns {Promise<{ user: string, uid: string, joined: string, error?: string, memberTier: tier}>}
+ * @returns {Promise<{ user: string, uid: string, joined: string, error?: string, memberTitle: title, tier: number}>}
  */
 export async function getSession({ token, expires }) {
   //scrap isAdmin -- will need to do db check before retrieving sensitive info, so must get admin status in function -- same thing -- I can get from validateSession in said function.
@@ -1283,34 +1612,26 @@ export async function getSession({ token, expires }) {
   try {
     if (!token) throw { error: "No Cookie Token" };
 
-    let r;
-
-    if (!expires) {
-      [userData] =
-        await db`select u.username as user, u.uuid as uid, u.tier, u.created as joined, expires from private.sessions s inner join private.users u on s.uuid = u.uuid where s."sessionId" = ${token}`;
-
-      if (!userData) throw { error: "Unknown user" };
-      if (new Date() > new Date(userData.expires))
-        throw { error: "Session expired!" };
-
-      console.log("in getSession. Valid user: ", userData);
-    } else {
+    // expires Value is passed; then update session with new expiry date
+    if (expires) {
       await db`update private.sessions set "lastLog" = now(), expires = ${expires} where "sessionId" = ${token}`;
+      return {};
     }
 
-    const { tier, rest } = userData;
+    const [userData] =
+      await db`select u.username as user, u.uuid as uid, u.tier, u.created as joined, expires from private.sessions s inner join private.users u on s.uuid = u.uuid where s."sessionId" = ${token}`;
 
-    const tiers = [
-      "",
-      "Regular",
-      "Premium",
-      "Premium Plus",
-      "Moderator",
-      "Admin",
-    ];
-    const memberTier = tiers[tier];
+    if (!userData) throw { error: "Unknown user" };
 
-    return { ...rest, memberTier };
+    if (new Date() > new Date(userData.expires))
+      throw { error: "Session expired!" };
+
+    console.log("in getSession. Valid user: ", userData);
+
+    const title = ["", "Regular", "Premium", "Moderator", "Admin"];
+    const memberTitle = title[userData?.tier];
+
+    return { ...userData, memberTitle };
   } catch (e) {
     console.error("Error in validateSession: ", e);
     return { error: "Trouble validating user! " + (e.error || "") };

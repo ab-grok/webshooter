@@ -102,7 +102,7 @@ function Shots({
   const { shotsRefetch, shotsRefetching, fetchNextShots, fetchPrevShots } = r;
   const { mutateDelErr, mutateDel, delReset, mutatingDel } = useMutateDel(site); //setShots deleting
   const { setErrBody } = useErrContext();
-  const { swiperRefs } = preserveScroll;
+  const { Refs } = preserveScroll;
 
   //siteShots will update when shots is defined; useMemo prevents recomputation on [non shots changed] rerenders
   const siteShots = useMemo(

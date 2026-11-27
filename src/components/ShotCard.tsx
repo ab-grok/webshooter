@@ -30,7 +30,7 @@ interface ShotCardProps {
   onDelete: ({ ids }: delShotType) => void;
   toggleSelect: ({}: selectedShot) => void;
   getUrlBlob: ({ key, date }: getUrlBlob) => dCacheReturn;
-  swiperId: number;
+  localId: number;
 }
 
 function ShotCard({
@@ -41,7 +41,7 @@ function ShotCard({
   site,
   onDelete,
   toggleSelect,
-  swiperId,
+  localId,
   getUrlBlob,
 }: ShotCardProps) {
   const [markingViewed, setMarkingViewed] = useState(false);
@@ -121,9 +121,9 @@ function ShotCard({
   // if ctrlKey: multiSelect -- will not open shot or mark viewed but set to selectedShots; else does
   const handleClicked = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
-    if (e.ctrlKey) toggleSelect({ id: shot.id, swiperId });
+    if (e.ctrlKey) toggleSelect({ id: shot.id, localId });
     else {
-      toggleSelect({ id: shot.id, swiperId, single: true });
+      toggleSelect({ id: shot.id, localId, single: true });
       markViewed(e);
       onOpened(shot);
     }
@@ -132,7 +132,7 @@ function ShotCard({
   //getting active shot on delShot not dependent on slides change, cause selectedShots will not trigger slideChange
 
   //create a select button on card
-  const handleSelectShot = () => toggleSelect({ id: shot.id, swiperId });
+  const handleSelectShot = () => toggleSelect({ id: shot.id, localId });
 
   //Create a delete button on card
   const handleDelete = () => onDelete({ ids: shot.id });

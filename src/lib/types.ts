@@ -18,20 +18,15 @@ export type cursor = { id: number; next?: boolean };
 
 export type timePeriod = { from: Date; to?: Date };
 
-export type tier =
-  | "Regular"
-  | "Premium"
-  | "Premium Plus"
-  | "Moderator"
-  | "Admin";
+export type title = "Regular" | "Premium" | "Moderator" | "Admin";
 
 export type userData = {
   user?: string;
   joined?: string;
-  memberTier?: tier;
+  memberTitle?: title;
+  tier?: number;
   maxCrons?: number;
   userSites?: userSites;
-  error?: string;
 };
 
 export type handleDownload = {
@@ -103,7 +98,7 @@ export type optimisticUnvieweds = {
 
 export type selectedShot = {
   id?: number; //db id
-  swiperId?: number; // can use this for both swiperId and manual shotsCount ID in grid mode
+  localId?: number; // can use this for both swiperId and   shotsCount ID in masonry mode mode
   single?: boolean; // clear other selected shots
 };
 
@@ -127,3 +122,58 @@ export type appCrons = {
 };
 
 export type mutateSite = { siteData: siteData; del?: boolean };
+
+export type userNotes = {
+  id?: number;
+  title: string;
+  content: string;
+};
+
+export type userQueryNotes = {
+  userNotes?: userNotes;
+  set?: boolean; // set/getNotes
+};
+
+export type notification = {
+  id: number;
+  e_id?: number; // if used as notiData can allow number[]
+  date: Date;
+  title: string;
+  message: string;
+  cron?: string;
+  site?: string;
+  users?: string[]; //for adminRole/errorLogs
+  danger?: boolean; // Not available in errorLogs (AdminRole)
+  unread: boolean;
+};
+
+export type notificationQuery = {
+  id?: number; // Used for cursor in get noti;
+  ids?: number | number[]; //Used for specific notifiactions; do not pass Id when 'readALL'
+  user?: string | string[];
+  adminLogs?: boolean;
+  tier?: number;
+  next?: boolean;
+  readAll?: boolean;
+};
+
+export type notificationMutation = {
+  ids?: number | number[];
+  del?: boolean;
+  read?: boolean;
+  readAll?: boolean;
+};
+
+export type notificationData = {
+  notifications: notification[];
+  nextCursor: number;
+  prevCursor: number;
+  noMoreNext: boolean;
+  noMorePrev: boolean;
+};
+
+export type mutateNotification = {
+  read: boolean;
+  delete: boolean;
+  readAll: boolean;
+};
