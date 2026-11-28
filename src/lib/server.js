@@ -1459,7 +1459,7 @@ export async function setNotification({ notiData, userLog, adminLog, del }) {
         res1 =
           // In insert you can put only one user, rows per user so u[0] -- can change to mass insert later
           await db`insert into private.notifications ( title, message, danger, site, cron, user) 
-          values ( ${title}, ${message}, ${danger}, ${site}, ${cron}, ${u[0]} ) returning id`;
+          values ( ${title}, ${message}, ${danger ?? true}, ${site ?? null}, ${cron ?? null}, ${u[0] ?? null} ) returning id`;
     }
 
     // Handle admin error logs table
@@ -1471,7 +1471,7 @@ export async function setNotification({ notiData, userLog, adminLog, del }) {
       if (!del)
         res1 =
           await db`insert into private."errorLogs" (title, message, site, cron, users) 
-          values (${title}, ${message}, ${site}, ${cron}, ${u} ) returning id`;
+          values (${title}, ${message}, ${site ?? null}, ${cron ?? null}, ${u ?? null} ) returning id`;
     }
 
     const res_ids = res1.map((r) => r.id);
