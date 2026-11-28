@@ -1,3 +1,4 @@
+// Keep cron.cronValue strings at runtime boundaries and avoid shadowing the cronData loop index.
 //To do:
 //Create notepad:jsonb r/w action
 //Create changeAdmin({del});
@@ -192,7 +193,7 @@ export async function getCronSites(cronValue) {
   try {
     const readySites = [];
     let errLogs = [];
-    let ids;
+    let ids = [];
     // let id = Math.floor(Math.random() * 1000000);
     let userInactivePeriod = new Date();
     userInactivePeriod.setMonth(userInactivePeriod.getMonth() - 3);
@@ -201,6 +202,7 @@ export async function getCronSites(cronValue) {
       await db`select cron, "cronData" as "cD" from private.crons where cron ->> 'cronValue' = ${cronValue}`;
 
     const { cron, cD } = res1 || {};
+    const cronVal = cron?.cronValue ?? cronValue;
 
     const l = "In getCronSites. Stringified:  ";
     console.log("In getCronSites. ", { cron, cD });
@@ -208,25 +210,25 @@ export async function getCronSites(cronValue) {
 
     if (!cD?.length || (cD?.length == 1 && !cD?.[0]?.site)) {
       //cronData is empty; Logs and deletes
-      const msg = `in getCronSites. Cron schedule '${cronValue}' does not exist or has no sites. Running cleanup!`;
+      const msg = `in getCronSites. Cron schedule '${cronVal}' does not exist or has no sites. Running cleanup!`;
       const notiData = {
         msg,
         title: "Cron has no sites",
-        cron: cronValue,
+        cron: cronVal,
       };
 
       await setNotification({ notiData, userLog: true, adminLog: true });
       console.error(msg);
 
-      await db`delete from private.crons where cron ->> 'cronValue' = ${cronValue}`;
+      await db`delete from private.crons where cron ->> 'cronValue' = ${cronVal}`;
 
-      const updW = { user: "Cleaner", cron, del: true };
+      const updW = { user: "Cleaner", cron: cronVal, del: true };
 
       console.error(`in getCronSites. Tried to call updateWorker!`);
       // const { error } = await updateWorker(updW);
       // if (error) throw { error };
 
-      console.log(`in getCronSites. Cron: '${cronValue}' cleaned!`);
+      console.log(`in getCronSites. Cron: '${cronVal}' cleaned!`);
       return { error: null };
     }
 
@@ -247,12 +249,12 @@ export async function getCronSites(cronValue) {
 
       //if user is unlogged past 3 months: set user sites and cron inactive & deleted;
       if (!lastLog || userInactivePeriod > new Date(lastLog)) {
-        const msg = `User signed out over 3 months! Cron: '${cronValue}' on Site: '${site}' and its shots have been purged!`;
-        const notiData = { msg, danger: true, site, cron, user };
+        const msg = `User signed out over 3 months! Cron: '${cronVal}' on Site: '${site}' and its shots have been purged!`;
+        const notiData = { msg, danger: true, site, cron: cronVal, user };
         await setNotification({ notiData, userLog: true });
         console.log(msg, lastLog);
 
-        const safeSD = { site, cron: cronValue, range, user };
+        const safeSD = { site, cron: cronVal, range, user };
         const updCron = { safeSD, user, del: true };
 
         const { error: delSitesErr } = await setSiteInactive(safeSD);
@@ -280,16 +282,20 @@ export async function getCronSites(cronValue) {
             errorsArr.filter(([key, val]) => Boolean(val)),
           );
 
-          errLogs.push({ user, cron, site, ...errors });
+          errLogs.push({ user, cron: cronVal, site, ...errors });
         }
       }
 
       //When cron exists: remove previous keys greater than 7 days -- can probably extend store days since R2 bucket provides 10GB storage limit .
-      const { error: delPrevErr } = await delPrevEntry({ cron, site, user });
+      const { error: delPrevErr } = await delPrevEntry({
+        cron: cronVal,
+        site,
+        user,
+      });
       if (delPrevErr) {
         //mutate "errorLogs" to include delPrevErr;
         erred = true;
-        const siteData = { user, cron, site };
+        const siteData = { user, cron: cronVal, site };
         const thisLog = errLogs.find((e) => e?.user == user) || siteData;
 
         errLogs = [
@@ -301,17 +307,20 @@ export async function getCronSites(cronValue) {
       if (erred || userPurged) continue; //Skip pushing to readySites if erred;
 
       //preemptively log failed shot -- will be removed on successful write;
-      const msg = `Failed shot! Cron '${JSON.stringify(cron)}' on site '${site}' ran on '${formatDate(new Date())}'`;
+      const msg = `Failed shot! Cron '${cronVal}' on site '${site}' ran on '${formatDate(new Date())}'`;
       const notiData = {
         msg,
         danger: true,
         site,
         title: "Failed shot",
-        cron,
+        cron: cronVal,
         user,
       };
-      const { ids: i } = await setNotification({ notiData, userLog: true });
-      ids = i;
+      const { ids: nIds } = await setNotification({
+        notiData,
+        userLog: true,
+      });
+      ids.push(nIds);
 
       console.log(
         `Sent Preemptive 'failed shot' message; returnedIds: ${JSON.stringify(ids)} `,
@@ -1408,7 +1417,6 @@ export async function setNotification({ notiData, userLog, adminLog, del }) {
   // Can add or delete notifications by id in latter
   // notifications structure : id, title, message, date, danger?, unread
   // errorLog structure : id, title, message, date, cron, site, users:[], unread
-  //
 
   /* notiData: {id?, msg, title, danger?, site?, cron?, users};
    * users used as where clause for enmass notifications (users: user[] | user) when userLog;
