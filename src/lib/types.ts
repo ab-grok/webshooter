@@ -136,7 +136,6 @@ export type userQueryNotes = {
 
 export type notification = {
   id: number;
-  e_id?: number; // if used as notiData can allow number[]
   date: Date;
   title: string;
   message: string;

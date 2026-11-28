@@ -768,14 +768,6 @@ export function useMutateAdminLogs() {
   };
 }
 
-export function useQueryAdminNotifications() {
-  // QueryKey difference
-}
-
-export function useMutateAdminNotifications() {
-  // Query key difference;
-}
-
 // ===========> Helpers
 const isShotData = (shot: unknown): shot is shotData =>
   typeof shot === "object" &&

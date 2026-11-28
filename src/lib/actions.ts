@@ -230,6 +230,7 @@ export async function scheduleShot(safeSD: siteData) {
     const { error: e4 } = await updateWorker(SDprops);
     if (e4) throw new Error(e4);
   }
+  return { error: null };
 }
 
 export async function reactivateCron(safeSD: siteData) {
