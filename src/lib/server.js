@@ -109,13 +109,13 @@ async function entryExists({ htmlData, user }) {
 }
 
 export async function delPrevEntry({ cron, site, user }) {
-  // called from worker > getCronSite, runs before setting shot; 7 days limit May be too constraining considering R2 storage capacity (10gb);
+  // called from worker > getCronSite, runs before setting shot; 30 days limit May be too constraining considering R2 storage capacity (10gb);
   try {
     if (!user || !cron || !site) throw { error: "Missing params." };
 
     const r1 =
       await db`select "storeDuration" from private.users where username = ${user}`;
-    const sD = r1?.[0]?.storeDuration || 7;
+    const sD = r1?.[0]?.storeDuration || 30;
 
     // const storeLimit = new Date();
     // storeLimit.setDate(storeLimit.getDate() - sD);
@@ -127,10 +127,13 @@ export async function delPrevEntry({ cron, site, user }) {
     const r2 =
       await db`delete from public.${u} where ${shotCol} is not null and date < now() - (${sD} * interval '1 days') returning ${shotCol} as "shotKey"`;
 
-    if (!r2.length)
+    //exit function if there are no existing shots
+    if (!r2.length) {
       console.log("User has no prev shots! Expected occurrence not an error!");
+      return { error: null };
+    }
 
-    await db`update private.usermeta set total_shots = total_shots + ${r2.length} where username = ${user}`;
+    await db`update private.usermeta set total_shots = total_shots + ${r2?.length} where username = ${user}`;
 
     const delShotKeys = r2.map((shotData) => shotData?.shotKey);
 
@@ -286,7 +289,7 @@ export async function getCronSites(cronValue) {
         }
       }
 
-      //When cron exists: remove previous keys greater than 7 days -- can probably extend store days since R2 bucket provides 10GB storage limit .
+      //When cron exists: remove previous keys greater than 30 days -- can probably extend store days since R2 bucket provides 10GB storage limit .
       const { error: delPrevErr } = await delPrevEntry({
         cron: cronVal,
         site,
@@ -1442,12 +1445,14 @@ export async function setNotification({ notiData, userLog, adminLog, del }) {
       throw "You must pass 'id' in a 'Delete Notification' request!";
 
     // Normalise users to array, an array of users can be passed to pass a general notification
-    const u = Array.isArray(user) ? user : [user];
+    let u = Array.isArray(user) ? user : [user];
+    u = u.filter(Boolean);
     // const ids = ids?.length ? ids : [ID()]; // Id is passed on del, else Create a unique Id -- no need for this, id is auto created
 
     // Handle user notifications table
     let res1;
     if (userLog) {
+      console.log("In setNotification > if userLog");
       // delete exiting notification
       if (del)
         res1 =
@@ -1458,12 +1463,13 @@ export async function setNotification({ notiData, userLog, adminLog, del }) {
       if (!del)
         res1 =
           // In insert you can put only one user, rows per user so u[0] -- can change to mass insert later
-          await db`insert into private.notifications ( title, message, danger, site, cron, user) 
+          await db`insert into private.notifications ( title, message, danger, site, cron, "user") 
           values ( ${title}, ${message}, ${danger ?? true}, ${site ?? null}, ${cron ?? null}, ${u[0] ?? null} ) returning id`;
     }
 
     // Handle admin error logs table
     if (adminLog) {
+      console.log("In setNotification > if adminLog");
       if (del)
         res1 =
           await db`delete from private."errorLogs" where id = any(${ids}) returning id`;
@@ -1471,13 +1477,15 @@ export async function setNotification({ notiData, userLog, adminLog, del }) {
       if (!del)
         res1 =
           await db`insert into private."errorLogs" (title, message, site, cron, users) 
-          values (${title}, ${message}, ${site ?? null}, ${cron ?? null}, ${u ?? null} ) returning id`;
+      values (${title}, ${message}, ${site ?? null}, ${cron ?? null}, ${u ?? null} ) returning id`;
     }
 
-    const res_ids = res1.map((r) => r.id);
+    const res_ids = res1?.map((r) => r.id);
+    console.log("In setNotification:", { res_ids });
+
     return { ids: res_ids };
   } catch (e) {
-    console.error("Error in notifyEntry: ", e);
+    console.error("Error in setNotification: ", e);
     return {
       error: "Could not set or delete notification. " + (e?.error || ""),
     };
