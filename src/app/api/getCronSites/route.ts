@@ -7,12 +7,15 @@ import { getCronSites, setNotification } from "@/lib/server";
 export async function GET(req: Request) {
   let cronValue: any;
   try {
+    console.log("In getCronSites. right before Authorization");
     const token = req.headers.get("Authorization")!;
     const secret = new TextEncoder().encode(process?.env?.JWT_SECRET);
 
+    console.log("In getCronSites. right before jwtVerify");
     const { payload } = await jose.jwtVerify(token, secret);
     const { cron } = payload;
     cronValue = cron;
+    console.log("In getCronSites. right after 'cronValue = cron' : ", cron);
 
     if (typeof cron !== "string" || !cron) throw new Error("Missing cronName");
 
