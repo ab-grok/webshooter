@@ -98,7 +98,7 @@ export type optimisticUnvieweds = {
 
 export type selectedShot = {
   id?: number; //db id
-  localId?: number; // can use this for both swiperId and   shotsCount ID in masonry mode mode
+  localId?: number; // can use this for both swiperId and   shotsCount ID in masonry mode
   single?: boolean; // clear other selected shots
 };
 

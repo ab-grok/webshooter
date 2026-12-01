@@ -313,10 +313,17 @@ export function useQueryUserData() {
     staleTime: Infinity,
   });
 
+  async function invalidateUserData() {
+    const queryClient = useQueryClient();
+
+    return await queryClient.invalidateQueries({ queryKey: ["userData"] });
+  }
+
   return {
     userData: userQuery.data,
     userDataError: userQuery.error,
     userDataLoading: userQuery.isLoading,
+    invalidateUserData,
   };
 }
 
@@ -339,12 +346,19 @@ export function useQuerySites() {
     staleTime: Infinity,
   });
 
+  async function invalidateSites() {
+    const queryClient = useQueryClient();
+
+    return await queryClient.invalidateQueries({ queryKey: ["userData"] });
+  }
+
   return {
     sitesLoading: sitesQuery.isLoading,
     sitesError: sitesQuery.error,
     sitesData: sitesQuery.data,
     sitesFetching: sitesQuery.isFetching,
     sitesRefetch: sitesQuery.refetch,
+    invalidateSites,
   };
 }
 

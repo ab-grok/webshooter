@@ -227,7 +227,7 @@ function SelectedViewer({
 
   const getHtml = useCallback(async () => {
     if (!shot) return "";
-    const prop: any = { url: shot.shotUrl, key: shot.htmlKey, date: shot.date };
+    const prop: any = { url: shot.htmlUrl, key: shot.htmlKey, date: shot.date };
     prop["isHtml"] = true;
 
     const file = await getUrlBlob(prop);

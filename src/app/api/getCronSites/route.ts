@@ -1,4 +1,5 @@
 //src/app/api/getCronSites/route.ts
+// Endpoint for aws lambda
 
 import { NextResponse } from "next/server";
 import * as jose from "jose";

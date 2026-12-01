@@ -1,4 +1,5 @@
 //src/app/api/makeEntry/route.ts
+// Endpoint for aws lambda
 
 import { makeEntry, setNotification } from "@/lib/server";
 import * as jose from "jose";

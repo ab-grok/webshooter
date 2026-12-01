@@ -84,7 +84,7 @@ function ShotCard({
   const copyHtml = useCallback(async (e: React.MouseEvent) => {
     e.stopPropagation();
     try {
-      const hProp1 = { url: shot.shotUrl, key: shot.htmlKey };
+      const hProp1 = { url: shot.htmlUrl, key: shot.htmlKey };
       const hProp2 = { ...hProp1, isHtml: true, date: shot.date };
       const html = await getUrlBlob(hProp2);
       if (!html) throw new Error("getUrlBlob did not return Html!");
