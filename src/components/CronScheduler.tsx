@@ -1,3 +1,6 @@
+// Changes:
+// - Replaced direct `scheduleShot` action call with `useMutateSites().addSite()` for optimistic cache updates, rollback, and invalidation.
+// - Treated Visitor user state as unauthenticated when submitting or rendering the Sign Up action.
 // TO DO: Add a `crons` button that shows available app crons. and existing users on it. 5 per cron
 // components/CronScheduler.tsx
 "use client";
@@ -28,10 +31,9 @@ import React from "react";
 import { siteData, userData } from "@/lib/types";
 import { modalState } from "./Navbar";
 import { safeCron, safeSite } from "@/lib/utils";
-import { scheduleShot } from "@/lib/actions";
 import { useErrContext } from "@/app/(main)/ErrContext";
 import { cronToText, months, weekDays } from "@/lib/dateformatter";
-import { useQueryCrons } from "@/app/(main)/reactquery";
+import { useMutateSites, useQueryCrons } from "@/app/(main)/reactquery";
 
 interface cronScheduler {
   userData: userData | undefined;
@@ -142,6 +144,7 @@ function CronScheduler({
   const [error, setError] = useState<string | null>(null); //displayed in interface.
   const { setErrBody } = useErrContext();
   const { crons } = useQueryCrons();
+  const { addSite } = useMutateSites();
 
   // Existing App crons
   const appCrons = useMemo(() => {
@@ -171,14 +174,23 @@ function CronScheduler({
 
   const canSubmit = site && !siteError && !cronError && cron;
 
+  const isAuthenticated = Boolean(userData?.user && userData.user !== "Visitor");
+
   const handleSubmit = useCallback(async () => {
     if (!canSubmit) return;
 
+    const normalizedSite = safeSite(site) || site;
+    const nextSiteData: siteData = {
+      site: normalizedSite,
+      cron,
+      active: true,
+    };
+
     //site data available in upper component, can be called after user reg.
-    setSiteData({ site, cron, active: true });
+    setSiteData(nextSiteData);
 
     //Transitions framer to sign up dialog
-    if (!userData?.user) {
+    if (!isAuthenticated) {
       setModalState("S");
       return;
     }
@@ -187,29 +199,26 @@ function CronScheduler({
     setIsSubmitting(true);
     setError(null);
 
-    // Use useMutateSites from reactquery.ts
-    //On error: Display danger notification
-    const { error } = await scheduleShot({ site, cron });
-    if (error) {
-      const e = { label: "Schedule Cron Error!", msg: error };
-      setErrBody(e);
+    try {
+      await addSite(nextSiteData);
+
+      //On success: Display success notification
+      setErrBody({
+        label: "Schedule Cron Success",
+        msg: `Your cron is now set, it runs ${cronToText(cron)}`,
+        danger: false,
+      });
+
+      // Reset form
+      setResetForm(Math.random());
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(msg);
+      setErrBody({ label: "Schedule Cron Error!", msg });
+    } finally {
+      setIsSubmitting(false);
     }
-
-    //On success: Display success notification
-    const s = {
-      label: "Schedule Cron Success",
-      msg: `Your cron is now set, it runs ${cronToText(cron)}`,
-      danger: false, //not set
-    };
-
-    setErrBody(s);
-
-    // Reset form
-    setResetForm(Math.random());
-    resetForm;
-
-    setIsSubmitting(false);
-  }, [canSubmit, site, cron, userData]);
+  }, [canSubmit, site, cron, isAuthenticated, addSite, setErrBody, setModalState, setResetForm, setSiteData]);
 
   //Resets form: Triggered from outside and inside the component
   useEffect(() => {
@@ -505,7 +514,7 @@ function CronScheduler({
             ) : (
               <Play className="h-4 w-4" />
             )}
-            {!userData?.user
+            {!isAuthenticated
               ? "Sign Up"
               : isSubmitting
                 ? "Setting Schedule..."

@@ -1,3 +1,4 @@
+// Change: savedAt is optional because note drafts are sent before the database assigns a timestamp.
 export type shotData = {
   id: number;
   date: string; //sql timestamptz
@@ -127,6 +128,7 @@ export type userNotes = {
   id?: number;
   title: string;
   content: string;
+  savedAt?: string; // server-assigned date string
 };
 
 export type userQueryNotes = {

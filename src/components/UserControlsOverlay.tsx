@@ -1,3 +1,5 @@
+// Changes:
+// - Added controlled `open` / `onOpenChange` props (with uncontrolled fallback) and wired `userData` display in drawer header.
 // components/UserControlsOverlay.tsx
 "use client";
 
@@ -35,6 +37,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Separator } from "@/components/ui/separator";
+import type { userData } from "@/lib/types";
 
 interface Notification {
   id: string;
@@ -45,6 +48,9 @@ interface Notification {
 }
 
 interface UserControlsOverlayProps {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  userData?: userData;
   onLogout?: () => void;
   onDeleteAccount?: () => void;
   onDownloadAll?: () => void;
@@ -57,6 +63,9 @@ interface UserControlsOverlayProps {
 }
 
 function UserControlsOverlay({
+  open,
+  onOpenChange,
+  userData,
   onLogout,
   onDeleteAccount,
   onDownloadAll,
@@ -67,20 +76,34 @@ function UserControlsOverlay({
   userName = "Visitor",
   userEmail = "Visitor@example.com",
 }: UserControlsOverlayProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"account" | "notifications">(
     "account",
   );
+
+  const isControlled = open !== undefined;
+  const sheetOpen = isControlled ? open : internalOpen;
+
+  const handleOpenChange = useCallback(
+    (nextOpen: boolean) => {
+      if (!isControlled) setInternalOpen(nextOpen);
+      onOpenChange?.(nextOpen);
+    },
+    [isControlled, onOpenChange],
+  );
+
+  const displayName = userData?.user || userName;
+  const displaySubtitle = userData?.memberTitle || userEmail;
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   const handleLogout = useCallback(() => {
     onLogout?.();
-    setIsOpen(false);
-  }, [onLogout]);
+    handleOpenChange(false);
+  }, [onLogout, handleOpenChange]);
 
   return (
-    <Sheet open={isOpen} onOpenChange={setIsOpen}>
+    <Sheet open={sheetOpen} onOpenChange={handleOpenChange}>
       <SheetTrigger asChild>
         <Button
           variant="ghost"
@@ -105,8 +128,10 @@ function UserControlsOverlay({
                 <User className="text-primary h-5 w-5" />
               </div>
               <div className="text-left">
-                <p className="text-sm font-medium">{userName}</p>
-                <p className="text-muted-foreground text-xs">{userEmail}</p>
+                <p className="text-sm font-medium">{displayName}</p>
+                <p className="text-muted-foreground text-xs">
+                  {displaySubtitle}
+                </p>
               </div>
             </div>
           </SheetTitle>

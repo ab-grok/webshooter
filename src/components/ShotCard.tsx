@@ -1,3 +1,6 @@
+// Changes:
+// - Fixed `<Image>` rendering (`fill`, `unoptimized`, `sizes`, removed invalid `placeholder="blur"` without `blurDataURL` and stray JSX parentheses).
+// - Derived `isViewed` from `localViewed || shot.viewed` to stay synced with React Query optimistic updates.
 // components/ShotCard.tsx
 "use client";
 
@@ -47,6 +50,7 @@ function ShotCard({
   const [markingViewed, setMarkingViewed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [localViewed, setLocalViewed] = useState(shot.viewed);
+  const isViewed = localViewed || shot.viewed;
   const { download, openInNewTab } = useDownloader();
   const { setErrBody } = useErrContext();
 
@@ -54,7 +58,7 @@ function ShotCard({
     //for manual setting of viewed -- viewed sets onOpened
     async (e: React.MouseEvent) => {
       e.stopPropagation();
-      if (markingViewed || localViewed) return;
+      if (markingViewed || isViewed) return;
 
       setMarkingViewed(true);
       try {
@@ -66,7 +70,7 @@ function ShotCard({
         setMarkingViewed(false);
       }
     },
-    [markingViewed, localViewed],
+    [markingViewed, isViewed],
   );
 
   const downloadShot = useCallback(async (e: React.MouseEvent) => {
@@ -164,7 +168,7 @@ function ShotCard({
         aria-label={`Shot from ${formatRelativeTime(shot.date)}`}
       >
         {/* Unviewed indicator */}
-        {!localViewed && (
+        {!isViewed && (
           <div className="bg-primary absolute top-2 right-2 z-10 h-2.5 w-2.5 animate-pulse rounded-full" />
         )}
 
@@ -178,14 +182,15 @@ function ShotCard({
                 {shot.file.fileData}
               </div>
             ) } */}
-            (
             <Image
               src={shot.shotUrl}
               alt={`Screenshot from ${site} ${formatRelativeTime(shot.date)}`}
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-              placeholder="blur"
+              fill
+              unoptimized
+              sizes="200px"
+              className="object-cover transition-transform duration-300 group-hover:scale-105"
             />
-            ){/* Overlay with actions on hover? */}
+            {/* Overlay with actions on hover? */}
             <motion.div
               initial={{ opacity: 0 }}
               whileHover={{ opacity: 1 }}
@@ -213,7 +218,7 @@ function ShotCard({
                   <Copy className="h-4 w-4" />
                 )}
               </Button>
-              {!localViewed && (
+              {!isViewed && (
                 //mark as viewed
                 <Button
                   size="sm"

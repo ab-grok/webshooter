@@ -973,10 +973,10 @@ async function getSignedUrls(keys) {
 
 /**
  * @param {{uuid: string, title: string, content: string}} setNotes
- * @returns {Promise<{title?: string, content?:string, error?: string}>}
+ * @returns {Promise<{title?: string, content?:string, savedAt?: string|Date, error?: string}>}
  */
 export async function setUserNotes({ uuid, title, content }) {
-  // Shape: `id` serial, `uuid` text, `title` text, `content` text, `updatedAt` TIMESTAMPTZ,
+  // Shape: `id` serial, `uuid` text, `title` text, `content` text, `savedAt` TIMESTAMPTZ,
   try {
     if (!uuid) throw "Missing parameters";
 
@@ -986,19 +986,20 @@ export async function setUserNotes({ uuid, title, content }) {
     if (!id) {
       //A note did not exist before; Insert
       const [res2] =
-        await db`insert into private.notes (uuid, title, content, updatedAt) values (${uuid}, ${title}, ${content}, now()) returning *`;
+        await db`insert into private.notes (uuid, title, content, savedAt) values (${uuid}, ${title}, ${content}, now()) returning *`;
 
       // `if` irrelevant, should throw if insert fails.
-      const { title, content } = res2 || {};
-      return { title, content };
+      const { title, content, savedAt } = res2 || {};
+      return { title, content, savedAt };
     }
 
     // Note exists; Update
     const [res2] =
-      await db`update private.notes set title = ${title}, content = ${content}, updatedAt = now() where uuid = ${uuid} returning *`;
+      await db`update private.notes set title = ${title}, content = ${content}, savedAt = now() where uuid = ${uuid} returning *`;
 
-    const { title, content } = res2 || {};
-    return { title, content };
+    const { title, content, savedAt } = res2 || {};
+    return { title, content, savedAt };
+
     // should throw if update fails
   } catch (e) {
     console.error("Error in setNotes: ", e);
@@ -1009,7 +1010,7 @@ export async function setUserNotes({ uuid, title, content }) {
 /**
  *
  * @param {string} uuid
- * @returns {Promise<{title?: string, content?:string, error?: string}>}
+ * @returns {Promise<{title?: string, content?:string, savedAt?:string|Date, error?: string}>}
  */
 export async function getUserNotes(uuid) {
   try {
@@ -1021,9 +1022,9 @@ export async function getUserNotes(uuid) {
     // const {id} = res1 || {};
     // if (!id) throw "User has no notes"
     console.log(res1);
-    const { title, content } = res1 || {};
+    const { title, content, savedAt } = res1 || {};
 
-    return { title, content };
+    return { title, content, savedAt };
   } catch (e) {
     console.error("Error in getNotes: ", e);
     return { error: "Error in getNotes: " + (e.message || e) };

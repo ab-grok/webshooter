@@ -1,3 +1,8 @@
+// Changes:
+// - Mounted `UserControlsOverlay` with controlled `userControlsOpen` state and `userData` prop.
+// - Fixed Visitor vs authenticated detection so Log in / Sign up remain accessible while the account drawer is visible.
+// - Passed `onSuccess` to `Auth` to close the modal after successful login/signup.
+// - Added `notepadOpen` state, desktop/mobile Notepad toggle buttons, and mounted `Notepad` drawer.
 // src/components/Navbar.tsx
 // TO DO: Can try animatePresence to animate exit of Auth/CronScheduler so that the h/w of components can be interpolated instead of changed instantly;
 "use client";
@@ -19,7 +24,7 @@ import {
   UserPlus,
   Menu,
   X,
-  User2,
+  StickyNote,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,6 +47,8 @@ import Auth from "./Auth";
 import { cn } from "@/lib/utils";
 import CronScheduler from "./CronScheduler";
 import { timing } from "./Shots";
+import UserControlsOverlay from "./UserControlsOverlay";
+import Notepad from "./Notepad";
 
 export type modalState = "S" | "L" | "C" | "";
 interface NavbarProps {
@@ -89,6 +96,8 @@ function Navbar({
 }: NavbarProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [userControlsOpen, setUserControlsOpen] = useState(false);
+  // Controls open/close visibility of the Notepad drawer from desktop and mobile Navbar toggles.
+  const [notepadOpen, setNotepadOpen] = useState(false);
   const [modalState, setModalState] = useState<modalState>("");
   const [siteData, setSiteData] = useState<siteData>();
   const [resetForm, setResetForm] = useState(0); // set to true after scheduling cron on sign up
@@ -129,9 +138,9 @@ function Navbar({
     return localUnviewed?.filter((s) => s < curr).length || 0;
   }, [localUnviewed]);
 
-  const toggleUserControls = useMemo(() => {
-    setUserControlsOpen((uC) => !uC);
-  }, []);
+  const isAuthenticated = Boolean(
+    userData?.user && userData.user !== "Visitor",
+  );
 
   useEffect(() => {
     if (!modalState || !navbarRef.current) return;
@@ -186,7 +195,11 @@ function Navbar({
             )}
           >
             {modalState == "S" || modalState == "L" ? (
-              <Auth signUp={modalState == "S"} logIn={modalState == "L"} />
+              <Auth
+                signUp={modalState == "S"}
+                logIn={modalState == "L"}
+                onSuccess={() => setModalState("")}
+              />
             ) : (
               modalState == "C" && (
                 <CronScheduler
@@ -250,6 +263,18 @@ function Navbar({
             </p>
           </Button>
 
+          {/* Notepad drawer toggle button: opens/closes the user's autosaving Notepad */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setNotepadOpen((prev) => !prev)}
+            aria-expanded={notepadOpen}
+            className="hoverButtonBox gap-2"
+          >
+            <StickyNote className="h-4 w-4" />
+            <span>Notepad</span>
+          </Button>
+
           {/* use DropDownMenu: Download Db shots > `23 shots after current` ; `34 shots before current`  */}
 
           {(dbUnviewedCurrAndBefore || 0) > 0 && (
@@ -276,7 +301,7 @@ function Navbar({
           {/* set download buttons */}
 
           {/* Auth Buttons */}
-          {!userData ? (
+          {!isAuthenticated && (
             <div className="flex items-center gap-2">
               <Button
                 onClick={() => {
@@ -299,17 +324,19 @@ function Navbar({
                 <span>Sign up</span>
               </Button>
             </div>
-          ) : (
-            // TODO: Replace with UserControlsOverlay trigger : Can have notifications and delete account here;
-            <Button
-              variant="ghost"
-              onClick={() => toggleUserControls}
-              size="sm"
-            >
-              <User2 className="h-4 w-4" />
-              <span>Account</span>
-            </Button>
           )}
+
+          <UserControlsOverlay
+            open={userControlsOpen}
+            onOpenChange={setUserControlsOpen}
+            userData={userData}
+          />
+          {/* Controlled Notepad drawer sharing Navbar toggle state */}
+          <Notepad
+            open={notepadOpen}
+            onOpenChange={setNotepadOpen}
+            userData={userData}
+          />
         </div>
 
         {/* Mobile Menu -- Should be removed and the Destop adapted. Or perhaps still used but then adapted away from this current look*/}
@@ -372,6 +399,19 @@ function Navbar({
                   Cron Scheduler
                 </Button>
 
+                {/* Mobile Notepad toggle: closes the sheet menu and opens the Notepad drawer */}
+                <Button
+                  variant="ghost"
+                  className="justify-start gap-2"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    setNotepadOpen(true);
+                  }}
+                >
+                  <StickyNote className="h-4 w-4" />
+                  Notepad
+                </Button>
+
                 {(dbUnviewedCurrAndBefore || 0) > 0 && (
                   <Button
                     variant="ghost"
@@ -394,7 +434,7 @@ function Navbar({
 
               {/* Auth Section */}
               <div className="border-border/50 flex flex-col gap-2 border-t pt-4">
-                {!userData ? (
+                {!isAuthenticated && (
                   <>
                     <Button
                       variant="ghost"
@@ -419,11 +459,17 @@ function Navbar({
                       </Link>
                     </Button>
                   </>
-                ) : (
-                  <Button variant="ghost" className="justify-start">
-                    Account Settings
-                  </Button>
                 )}
+                <Button
+                  variant="ghost"
+                  className="justify-start"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    setUserControlsOpen(true);
+                  }}
+                >
+                  Account Settings
+                </Button>
               </div>
             </div>
           </SheetContent>

@@ -1,4 +1,5 @@
 // src/lib/actions.ts
+// Change: normalize note timestamps to ISO strings before returning savedAt to client state.
 
 "use server";
 
@@ -429,20 +430,30 @@ export async function getNotes() {
   const { uid } = await validateSession();
   if (!uid) throw new Error("In getNotes; Invalid Session");
 
-  const { error, title, content } = await getUserNotes(uid);
+  const { error, title, content, savedAt: sA } = await getUserNotes(uid);
   if (error) throw new Error(error);
 
-  return { title, content };
+  const savedAt = sA instanceof Date ? sA.toISOString() : sA;
+  return { title, content, savedAt };
 }
 
 export async function setNotes(userNotes: userNotes) {
   const { uid: uuid, ...rest } = await validateSession();
   if (!uuid) throw new Error("In setNotes: Invalid session");
 
-  const { error, title, content } = await setUserNotes({ uuid, ...userNotes });
+  const {
+    error,
+    title,
+    content,
+    savedAt: sA,
+  } = await setUserNotes({
+    uuid,
+    ...userNotes,
+  });
   if (error) throw new Error(error);
 
-  return { title, content };
+  const savedAt = sA instanceof Date ? sA.toISOString() : sA;
+  return { title, content, savedAt };
 }
 
 // No write notification action available to user -- But I reckon it should be available to admin;

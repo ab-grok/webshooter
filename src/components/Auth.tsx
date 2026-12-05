@@ -1,3 +1,7 @@
+// Changes:
+// - Added `useQueryUserData().invalidateUserData()` and `useQuerySites().invalidateSites()` calls after successful `logUser()` / `signUser()`.
+// - Fixed `logUser(values.username, values.password)` argument order and alert label ternary precedence.
+// - Added optional `onSuccess` callback prop so parent modal can close upon authentication.
 //Setting site to visitor site for unlogged user; wafter logIn refetch sites, and shots
 
 "use client";
@@ -29,14 +33,18 @@ import { useErrContext } from "@/app/(main)/ErrContext";
 import { AnimatePresence, motion } from "framer-motion";
 import { LogIn } from "lucide-react";
 import { timing } from "./Shots";
+import { useQuerySites, useQueryUserData } from "@/app/(main)/reactquery";
 
 type Auth = {
   logIn: boolean;
   signUp: boolean;
+  onSuccess?: () => void;
 };
 
-function Auth({ logIn, signUp }: Auth) {
+function Auth({ logIn, signUp, onSuccess }: Auth) {
   const { setErrBody } = useErrContext();
+  const { invalidateUserData } = useQueryUserData();
+  const { invalidateSites } = useQuerySites();
   type logInput = "U" | "P" | "";
   const formItems = ["U", "P"];
   const textChangeTimer = useRef<NodeJS.Timeout | null>(null);
@@ -62,15 +70,21 @@ function Auth({ logIn, signUp }: Auth) {
     setLoading(true);
 
     let error;
-    if (logIn) error = (await logUser(values.password, values.username)).error;
+    if (logIn) error = (await logUser(values.username, values.password)).error;
     if (signUp) error = (await signUser({ ...values })).error;
+
+    if (!error) {
+      await Promise.all([invalidateUserData(), invalidateSites()]);
+      onSuccess?.();
+    }
 
     setLoading(false);
 
-    const l = (logIn ? "Log In" : "Sign Up") + error ? " Error!" : " Success!";
-    const eBody = { msg: error || "Welcome " + values.username };
+    const l =
+      (logIn ? "Log In" : "Sign Up") + (error ? " Error!" : " Success!");
+    const msg = error || "Welcome " + values.username;
 
-    setErrBody({ ...eBody, danger: !!error, label: l });
+    setErrBody({ msg, danger: !!error, label: l });
   }
 
   useEffect(() => {

@@ -1,3 +1,7 @@
+// Changes:
+// - Removed forced `true ||` skeleton guard so ShotSkeleton slides only render during active initial/next-page loading.
+// - Enabled empty-state rendering when a site has no shots and is not loading, and fixed numeric `0` JSX rendering (`Boolean(siteShots?.length)`).
+// - Fixed duplicate skeleton React key (`skeleton-older-${i}`).
 "use client";
 // Set confirm dialog boxes for trigger actions;
 // Components/Gallery.tsx
@@ -366,7 +370,7 @@ function Gallery({
   );
 
   //Alternative component B
-  if (false && !siteShots?.length && notLoading) {
+  if (site && !siteShots?.length && notLoading) {
     return (
       //CHANGE to framer motion and perform transforms on hover, click
       <div className="border-border bg-card/50 flex h-64 items-center justify-center rounded-lg border border-dashed">
@@ -468,15 +472,15 @@ function Gallery({
             !noMorePrev &&
             Array.from({ length: 2 }).map((v, i) => (
               <SwiperSlide
-                key={`skeleton-newer-${i}`}
+                key={`skeleton-older-${i}`}
                 className="mx-auto !w-50"
               >
                 <ShotSkeleton />
               </SwiperSlide>
             ))}
 
-          {siteShots?.length &&
-            siteShots.map((shot, i) => (
+          {Boolean(siteShots?.length) &&
+            siteShots!.map((shot, i) => (
               <SwiperSlide
                 key={shot.id}
                 className="flex !w-50 items-center justify-center"
@@ -495,17 +499,13 @@ function Gallery({
               </SwiperSlide>
             ))}
 
-          {
-            // This is the component rendering in this testing phase
-            (true ||
-              (fetchingNextShots && !noMoreNext) ||
-              (shotsLoading && !siteShots?.length)) &&
-              Array.from({ length: 5 }).map((v, i) => (
-                <SwiperSlide key={`skeleton-newer-${i}`} className="!w-50">
-                  <ShotSkeleton />
-                </SwiperSlide>
-              ))
-          }
+          {((fetchingNextShots && !noMoreNext) ||
+            (shotsLoading && !siteShots?.length)) &&
+            Array.from({ length: 5 }).map((v, i) => (
+              <SwiperSlide key={`skeleton-newer-${i}`} className="!w-50">
+                <ShotSkeleton />
+              </SwiperSlide>
+            ))}
         </Swiper>
       </div>
 

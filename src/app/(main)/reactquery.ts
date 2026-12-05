@@ -1,4 +1,9 @@
 //webshooter/src/app/(main)/reactquery.ts
+// Changes:
+// - Added `enabled: Boolean(site)` to `useQueryShots` to avoid fetching with an empty site key.
+// - Exposed `invalidateUserData` from `useQueryUserData` and `invalidateSites` from `useQuerySites` for auth cache refreshes.
+// - Updated `useMutateSites` to throw on `scheduleShot` error responses and guard `onError` rollback when `context` is undefined.
+// - Preserved cached `savedAt` during optimistic note writes and cached the server-assigned timestamp on success.
 "use client";
 
 import {
@@ -19,16 +24,13 @@ import {
 import {
   appCrons,
   mutateSite,
-  notification,
   notificationData,
   notificationMutation,
-  notificationQuery,
   shotData,
   shots,
   siteData,
   userData,
   userNotes,
-  userQueryNotes,
 } from "@/lib/types";
 import {
   InfiniteData,
@@ -37,7 +39,6 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { boolean } from "zod";
 
 //Optimistically Deletes shots:idArray from useQuery data (which triggers UX update), then runs delShot (deleting from db);
 export function useMutateDel(site: string) {
@@ -253,6 +254,7 @@ export function useQueryShots(site: string) {
       next: false,
     }),
     initialPageParam: { id: null, next: true },
+    enabled: Boolean(site),
     // increasing staleTime to 1 hour -- this is to recompute noMoreNext after all recent shots
     // have been fetched, this may require capturePosition
     // since refetching pages may include more shots to recent <20 shots page.
@@ -302,6 +304,7 @@ export function useQueryCrons() {
 
 // Get user data
 export function useQueryUserData() {
+  const queryClient = useQueryClient();
   const userQuery = useQuery<userData>({
     queryKey: ["userData"],
     queryFn: async () => {
@@ -314,8 +317,6 @@ export function useQueryUserData() {
   });
 
   async function invalidateUserData() {
-    const queryClient = useQueryClient();
-
     return await queryClient.invalidateQueries({ queryKey: ["userData"] });
   }
 
@@ -329,6 +330,7 @@ export function useQueryUserData() {
 
 // Get the sites
 export function useQuerySites() {
+  const queryClient = useQueryClient();
   //isFetching = true when fetching in background.
   const sitesQuery = useQuery<siteData[], Error>({
     queryKey: ["sites"],
@@ -347,9 +349,7 @@ export function useQuerySites() {
   });
 
   async function invalidateSites() {
-    const queryClient = useQueryClient();
-
-    return await queryClient.invalidateQueries({ queryKey: ["userData"] });
+    return await queryClient.invalidateQueries({ queryKey: ["sites"] });
   }
 
   return {
@@ -380,7 +380,8 @@ export function useMutateSites() {
         await delSite(siteData);
       } else {
         // check if cron is same if not then reschedule cron
-        await scheduleShot(siteData);
+        const res = await scheduleShot(siteData);
+        if (res?.error) throw new Error(res.error);
       }
       return siteData;
     },
@@ -437,7 +438,9 @@ export function useMutateSites() {
       }
     },
     onError: (_error, _site, context) => {
-      queryClient.setQueryData(["sites"], context);
+      if (context !== undefined) {
+        queryClient.setQueryData(["sites"], context);
+      }
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["sites"] });
@@ -453,8 +456,8 @@ export function useMutateSites() {
   }
 
   return {
-    addSite, //Q: I reckon I can still do await site?
-    deleteSite, // Q: this requires await deleteSite? //Both return Promise<siteData>
+    addSite,
+    deleteSite,
     deleteSiteError: mutateSite.error,
     deletingSite: mutateSite.isPending,
     resetDeleteSite: mutateSite.reset,
@@ -491,6 +494,7 @@ export function useMutateNotes() {
     userNotes | undefined
   >({
     // later can make notes per site;
+    // Added savedAt prop to userNotes return
     mutationFn: async (userNotes) => {
       let notes;
 
@@ -503,12 +507,20 @@ export function useMutateNotes() {
       await queryClient.cancelQueries({ queryKey: ["notes"] });
       const prevNotes = queryClient.getQueryData<userNotes>(["notes"]);
 
-      queryClient.setQueryData<userNotes>(["notes"], userNotes);
+      queryClient.setQueryData<userNotes>(["notes"], {
+        ...userNotes,
+        savedAt: prevNotes?.savedAt,
+      });
 
       return prevNotes;
     },
+    onSuccess: (savedNotes) => {
+      queryClient.setQueryData<userNotes>(["notes"], savedNotes);
+    },
     onError: (_error, _site, context) => {
-      queryClient.setQueryData(["notes"], context);
+      // Attempting to guarde against writing to cache with undefined data when save fails.
+      // But Notepad should not overwrite Editor content with empty cache anyway.
+      if (context !== undefined) queryClient.setQueryData(["notes"], context);
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["notes"] });
