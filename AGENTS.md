@@ -20,7 +20,7 @@ Example:
 
 /\*\*
 
-- Change History
+- Changes:
 - - Added optimistic React Query cache update.
 - - Added note hydration protection.
 - - Refactored note save mutation.
