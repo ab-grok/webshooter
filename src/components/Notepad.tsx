@@ -92,7 +92,7 @@ function RichTextEditor({
       UnderlineExtension,
       Placeholder.configure({
         placeholder:
-          "Write your notes here... (supports bold, italics, lists, tabs, and line breaks)",
+          "What are you thinking? (supports bold, italics, lists, tabs, and line breaks)",
       }),
     ],
     content: initialHtml,
@@ -138,6 +138,7 @@ function RichTextEditor({
   });
 
   // Avoid recreating the document when a note becomes read-only after a load error.
+  // Sets editable true when !disabled
   useEffect(() => {
     editor?.setEditable(!disabled);
   }, [disabled, editor]);
@@ -207,8 +208,7 @@ function RichTextEditor({
     {
       label: "Clear formatting",
       icon: <RemoveFormatting className="h-3.5 w-3.5" />,
-      onClick: () =>
-        editor?.chain().focus().unsetAllMarks().clearNodes().run(),
+      onClick: () => editor?.chain().focus().unsetAllMarks().clearNodes().run(),
     },
   ];
 
@@ -254,7 +254,7 @@ interface NotepadBodyProps {
   notesMutating: boolean;
   mutateNotesError: Error | null;
   resetNotesMutation: () => void;
-  registerFlush: (fn: (() => void) | null) => void;
+  // registerFlush: (fn: (() => void) | null) => void;
 }
 
 /**
@@ -268,7 +268,7 @@ function NotepadBody({
   notesMutating,
   mutateNotesError,
   resetNotesMutation,
-  registerFlush,
+  // registerFlush,
 }: NotepadBodyProps) {
   const { notesData, notesLoading, notesError, notesFetching, notesRefetch } =
     useQueryNotes();
@@ -364,14 +364,15 @@ function NotepadBody({
       });
   }, [resetNotesMutation, setNotesMutation]);
 
-  // Register flush callback with outer Sheet shell and flush on unmount as a safety net.
+  // flush on unmount as a safety net. and store (register) flush fn with parent
+  // -- But parent flush is unnecessary when this flushes on unmount so registerFlush is ommited
   useEffect(() => {
-    registerFlush(flushSave);
+    // registerFlush(flushSave);
     return () => {
-      registerFlush(null);
+      // registerFlush(null);
       flushSave();
     };
-  }, [registerFlush, flushSave]);
+  }, [flushSave]);
 
   /**
    * Schedules a 5000ms debounced autosave whenever `title` or `content` changes.
@@ -541,14 +542,11 @@ function NotepadBody({
  * closing the Sheet, and flushes pending debounced edits synchronously before closing.
  */
 function Notepad({ open, onOpenChange, userData }: NotepadProps) {
-  const {
-    setNotesMutation,
-    notesError: mutateNotesError,
-    notesMutating,
-    notesReset,
-  } = useMutateNotes();
+  const { setNotesMutation, mutateNotesError, notesMutating, notesReset } =
+    useMutateNotes();
   const flushRef = useRef<(() => void) | null>(null);
 
+  // Sends a function container to NotepadBody; for flushing -- redundant
   const registerFlush = useCallback((fn: (() => void) | null) => {
     flushRef.current = fn;
   }, []);
@@ -559,9 +557,10 @@ function Notepad({ open, onOpenChange, userData }: NotepadProps) {
    */
   const handleOpenChange = useCallback(
     (nextOpen: boolean) => {
-      if (!nextOpen) {
-        flushRef.current?.();
-      }
+      // Flushing is redundant since it does so on unmount
+      // if (!nextOpen) {
+      //   flushRef.current?.();
+      // }
       onOpenChange(nextOpen);
     },
     [onOpenChange],
@@ -570,7 +569,7 @@ function Notepad({ open, onOpenChange, userData }: NotepadProps) {
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
-        side="right"
+        side="left"
         className="border-border/50 bg-card/95 flex w-full flex-col gap-0 p-0 backdrop-blur-md sm:max-w-lg"
       >
         <SheetHeader className="border-border/50 border-b p-4">
@@ -592,7 +591,6 @@ function Notepad({ open, onOpenChange, userData }: NotepadProps) {
             notesMutating={notesMutating}
             mutateNotesError={mutateNotesError}
             resetNotesMutation={notesReset}
-            registerFlush={registerFlush}
           />
         )}
 

@@ -1,5 +1,6 @@
 // src/lib/actions.ts
 // Change: normalize note timestamps to ISO strings before returning savedAt to client state.
+// TODO: Should ratelimit most of these functions eg ones that allow refetching like notifications or shots to prevent DDOS/DB overload
 
 "use server";
 

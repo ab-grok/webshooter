@@ -1,4 +1,5 @@
 // Keep cron.cronValue strings at runtime boundaries and avoid shadowing the cronData loop index.
+// Return empty notification pages and update read-all cursors from affected records.
 //To do:
 //Create notepad:jsonb r/w action
 //Create changeAdmin({del});
@@ -1519,15 +1520,19 @@ export async function readNotification({ ids, user, adminRole, readAll }) {
       res1 =
         await db`update private."errorLogs" set unread = false ${clause} returning id`;
 
-      if (res1?.length > 0)
-        await db`update private.settings set "lastReadErrorLogId" = ${Math.max(...ids)}`;
+      if (res1?.length > 0) {
+        const lastReadId = Math.max(...res1.map((r) => r.id));
+        await db`update private.settings set "lastReadErrorLogId" = ${lastReadId}`;
+      }
     }
     if (!adminRole) {
       res1 =
         await db`update private.notifications set unread = false ${clause} ${userClause} returning id`;
 
-      if (res1?.length > 0)
-        await db`update private.users set "lastReadNotificationId" = ${Math.max(...ids)}`;
+      if (res1?.length > 0) {
+        const lastReadId = Math.max(...res1.map((r) => r.id));
+        await db`update private.users set "lastReadNotificationId" = ${lastReadId}`;
+      }
     }
 
     const res_ids = res1.map((r) => r.id) || {};
@@ -1548,14 +1553,18 @@ export async function getNotification({ user, adminRole, next, id }) {
     if (!user && !adminRole) throw "Invalid Parameters! Must be admin or user";
 
     let res2;
+
     // if adminRole -- fetch from errorLogs
     if (adminRole) {
+      let lastId;
       let clause;
       // If no Id, get last read Error log or first log
       if (!id) {
         const [res1] =
           await db`select "lastReadErrorLogId" as "lastId" from private.settings where id = 1`;
-        clause = db`id >= ${res1?.lastId || 0}`;
+        lastId = res1?.lastId;
+        // Considers only init fetch -- No need for `next` condition to render `<= lastId` since `next == true`
+        clause = db`id >= ${res1?.lastId || 1}`;
       } else {
         // If id then use cursor
         clause = next ? db`id > ${id}` : db`id < ${id}`;
@@ -1563,29 +1572,47 @@ export async function getNotification({ user, adminRole, next, id }) {
 
       res2 =
         await db`select * from private."errorLogs" where ${clause} order by id asc limit 20`;
+
+      // When there is no new notifications on init fetch (!id > lastId): fetch older
+      if (lastId && !res2?.length) {
+        clause = db`id <= ${lastId}`;
+        res2 =
+          await db`select * from private."errorLogs" where ${clause} order by id asc limit 20`;
+      }
     }
     if (!adminRole) {
       let clause;
+      let lastId;
       if (!id) {
         const [res1] =
           await db`select "lastReadNotificationId" as "lastId" from private.users where username = ${user}`;
-        clause = db`id >= ${res1?.lastId || 0}`;
+        lastId = res1?.lastId;
+        clause = db`id >= ${lastId || 1}`;
       } else {
         clause = next ? db`id > ${id}` : db`id < ${id}`;
       }
 
       res2 =
         await db`select * from private.notifications where user = ${user} and ${clause} order by id asc limit 20`;
+
+      // When there is no new notifications on init fetch (!id > lastId): fetch older
+      if (lastId && !res2?.length) {
+        clause = db`id <= ${lastId}`;
+        res2 =
+          await db`select * from private.notifications where user = ${user} and ${clause} order by id asc limit 20`;
+      }
     }
 
-    if (!res2?.length) throw "You have no Notifications!";
+    // No need for reverse if order direction is always asc (1,2,8,9)
+    // Thought using `<` itenary would make return order `desc`, but now realise `no`, return order is explicitly by `asc`
+    // if (!next) res2.reverse();
 
     const notificationData = {
-      notifications: res2,
+      notifications: res2 || [],
       nextCursor: res2.at(-1)?.id || 0,
       prevCursor: res2.at(0)?.id || 0,
-      noMoreNext: !!next && res2?.length < 20,
-      noMorePrev: !next && res2?.length < 20,
+      noMoreNext: !res2?.length ? true : !!next && res2.length < 20,
+      noMorePrev: !res2?.length ? true : !next && res2.length < 20,
     };
     return { notificationData };
   } catch (e) {

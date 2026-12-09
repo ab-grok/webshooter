@@ -4,6 +4,7 @@
 // - Exposed `invalidateUserData` from `useQueryUserData` and `invalidateSites` from `useQuerySites` for auth cache refreshes.
 // - Updated `useMutateSites` to throw on `scheduleShot` error responses and guard `onError` rollback when `context` is undefined.
 // - Preserved cached `savedAt` during optimistic note writes and cached the server-assigned timestamp on success.
+// - Added end-of-page guards and fetch-state flags for accessible notification pagination.
 "use client";
 
 import {
@@ -533,7 +534,7 @@ export function useMutateNotes() {
 
   return {
     setNotesMutation,
-    notesError: notesMutate.error,
+    mutateNotesError: notesMutate.error,
     notesMutating: notesMutate.isPending,
     notesReset: notesMutate.reset,
   };
@@ -562,19 +563,21 @@ export function useQueryNotifications() {
       id: undefined,
       next: true,
     },
-    getNextPageParam: (lastPage) => ({
-      id: lastPage.nextCursor,
-      next: true,
-    }),
-    getPreviousPageParam: (firstPage) => ({
-      id: firstPage.prevCursor,
-      next: false,
-    }),
+    getNextPageParam: (lastPage) =>
+      lastPage.noMoreNext
+        ? undefined
+        : { id: lastPage.nextCursor, next: true },
+    getPreviousPageParam: (firstPage) =>
+      firstPage.noMorePrev
+        ? undefined
+        : { id: firstPage.prevCursor, next: false },
   });
 
   return {
     notifications: query.data,
     notificationsLoading: query.isLoading,
+    notificationsFetchingNext: query.isFetchingNextPage,
+    notificationsFetchingPrevious: query.isFetchingPreviousPage,
     notificationsError: query.error,
     fetchNextNotifications: query.fetchNextPage,
     fetchPrevNotifications: query.fetchPreviousPage,

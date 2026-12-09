@@ -1,9 +1,10 @@
 // Changes:
 // - Added controlled `open` / `onOpenChange` props (with uncontrolled fallback) and wired `userData` display in drawer header.
+// - Replaced placeholder notifications with the infinite-query Notifications component.
 // components/UserControlsOverlay.tsx
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   User,
@@ -11,9 +12,7 @@ import {
   Trash2,
   Download,
   Bell,
-  X,
   AlertTriangle,
-  Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,7 +23,6 @@ import {
   SheetTrigger,
   SheetFooter,
 } from "@/components/ui/sheet";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,14 +36,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Separator } from "@/components/ui/separator";
 import type { userData } from "@/lib/types";
-
-interface Notification {
-  id: string;
-  title: string;
-  message: string;
-  date: string;
-  read: boolean;
-}
+import Notifications from "./Notifications";
+import { cn } from "@/lib/utils";
 
 interface UserControlsOverlayProps {
   open?: boolean;
@@ -55,9 +47,6 @@ interface UserControlsOverlayProps {
   onDeleteAccount?: () => void;
   onDownloadAll?: () => void;
   onDownloadUnviewed?: () => void;
-  notifications?: Notification[];
-  onDismissNotification?: (id: string) => void;
-  onMarkAllRead?: () => void;
   userName?: string;
   userEmail?: string;
 }
@@ -70,9 +59,6 @@ function UserControlsOverlay({
   onDeleteAccount,
   onDownloadAll,
   onDownloadUnviewed,
-  notifications = [],
-  onDismissNotification,
-  onMarkAllRead,
   userName = "Visitor",
   userEmail = "Visitor@example.com",
 }: UserControlsOverlayProps) {
@@ -80,6 +66,7 @@ function UserControlsOverlay({
   const [activeTab, setActiveTab] = useState<"account" | "notifications">(
     "account",
   );
+  const activeNotificationIdRef = useRef<number | null>(null);
 
   const isControlled = open !== undefined;
   const sheetOpen = isControlled ? open : internalOpen;
@@ -94,8 +81,6 @@ function UserControlsOverlay({
 
   const displayName = userData?.user || userName;
   const displaySubtitle = userData?.memberTitle || userEmail;
-
-  const unreadCount = notifications.filter((n) => !n.read).length;
 
   const handleLogout = useCallback(() => {
     onLogout?.();
@@ -112,11 +97,6 @@ function UserControlsOverlay({
           aria-label="User menu"
         >
           <User className="h-5 w-5" />
-          {unreadCount > 0 && (
-            <span className="bg-primary text-primary-foreground absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold">
-              {unreadCount}
-            </span>
-          )}
         </Button>
       </SheetTrigger>
 
@@ -157,12 +137,8 @@ function UserControlsOverlay({
             }`}
             onClick={() => setActiveTab("notifications")}
           >
+            <Bell className="mr-1.5 inline h-4 w-4" />
             Notifications
-            {unreadCount > 0 && (
-              <span className="bg-primary text-primary-foreground ml-1.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10px] font-bold">
-                {unreadCount}
-              </span>
-            )}
           </button>
         </div>
 
@@ -210,7 +186,10 @@ function UserControlsOverlay({
                     </p>
                     <Button
                       variant="outline"
-                      className="w-full justify-start gap-3 bg-transparent"
+                      className={cn(
+                        "w-full cursor-pointer justify-start gap-3 bg-transparent",
+                      )}
+                      disabled={!!userData?.user}
                       onClick={handleLogout}
                     >
                       <LogOut className="h-4 w-4" />
@@ -259,79 +238,11 @@ function UserControlsOverlay({
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -20 }}
-                className="flex h-full flex-col"
+                className="h-full min-h-0"
               >
-                {notifications.length > 0 ? (
-                  <>
-                    <ScrollArea className="flex-1">
-                      <div className="space-y-1 p-2">
-                        {notifications.map((notification, index) => (
-                          <motion.div
-                            key={notification.id}
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: index * 0.05 }}
-                            className={`group relative rounded-lg border p-3 transition-colors ${
-                              notification.read
-                                ? "bg-muted/30 border-transparent"
-                                : "border-primary/30 bg-primary/5"
-                            }`}
-                          >
-                            <div className="pr-8">
-                              <div className="flex items-center gap-2">
-                                <Bell
-                                  className={`h-3.5 w-3.5 ${
-                                    notification.read
-                                      ? "text-muted-foreground"
-                                      : "text-primary"
-                                  }`}
-                                />
-                                <p className="text-sm font-medium">
-                                  {notification.title}
-                                </p>
-                              </div>
-                              <p className="text-muted-foreground mt-1 text-xs">
-                                {notification.message}
-                              </p>
-                              <p className="text-muted-foreground mt-2 text-[10px]">
-                                {notification.date}
-                              </p>
-                            </div>
-                            <button
-                              className="text-muted-foreground hover:bg-muted hover:text-foreground absolute top-2 right-2 rounded-full p-1 opacity-0 transition-opacity group-hover:opacity-100"
-                              onClick={() =>
-                                onDismissNotification?.(notification.id)
-                              }
-                              aria-label="Dismiss notification"
-                            >
-                              <X className="h-3 w-3" />
-                            </button>
-                          </motion.div>
-                        ))}
-                      </div>
-                    </ScrollArea>
-                    {unreadCount > 0 && (
-                      <div className="border-border/50 border-t p-3">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="w-full gap-2"
-                          onClick={onMarkAllRead}
-                        >
-                          <Check className="h-4 w-4" />
-                          Mark all as read
-                        </Button>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div className="flex h-full flex-col items-center justify-center p-8 text-center">
-                    <Bell className="text-muted-foreground/30 h-12 w-12" />
-                    <p className="text-muted-foreground mt-4 text-sm">
-                      No notifications
-                    </p>
-                  </div>
-                )}
+                <Notifications
+                  preservedNotificationIdRef={activeNotificationIdRef}
+                />
               </motion.div>
             )}
           </AnimatePresence>

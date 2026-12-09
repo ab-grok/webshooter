@@ -14,7 +14,7 @@
 
 ### Change Overview
 
-For every modified file, add a concise change summary at the top of the file or add to it if one already exists.
+For every modified file, add a concise change summary at the top of the file or include to the already existing.
 
 Example:
 
