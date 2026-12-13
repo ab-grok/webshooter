@@ -68,10 +68,10 @@ interface GalleryProps {
 function ShotSkeleton() {
   return (
     <div className="mx-auto h-full w-full shrink-0">
-      <div className="border-border/50 bg-card/50 aspect-9/16 animate-pulse overflow-hidden rounded-3xl border" />
+      <div className="glass-elevated skeleton-shimmer aspect-9/16 rounded-3xl" />
       <div className="mt-4 flex flex-col gap-2">
-        <div className="bg-muted/60 h-4 w-3/4 animate-pulse rounded-full" />
-        <div className="bg-muted/60 h-3 w-1/2 animate-pulse rounded-full" />
+        <div className="skeleton-shimmer h-4 w-3/4 rounded-full" />
+        <div className="skeleton-shimmer h-3 w-1/2 rounded-full" />
       </div>
     </div>
   );
@@ -532,7 +532,7 @@ function Gallery({
         <Button
           variant="secondary"
           size="icon"
-          className="gallery-prev bg-background/50 hover:bg-background z-10 flex size-15 cursor-pointer rounded-3xl text-center shadow-sm backdrop-blur-sm hover:shadow-md hover:ring-2"
+          className="gallery-prev glass-elevated z-10 flex size-15 cursor-pointer rounded-3xl text-center hover:shadow-md hover:ring-2"
           aria-label="Previous screenshots"
         >
           <motion.div
@@ -548,7 +548,7 @@ function Gallery({
         <Button
           variant="secondary"
           size="icon"
-          className="gallery-next bg-background/50 hover:bg-background z-10 size-15 cursor-pointer rounded-3xl shadow-sm backdrop-blur-sm hover:shadow-md hover:ring-2"
+          className="gallery-next glass-elevated z-10 size-15 cursor-pointer rounded-3xl hover:shadow-md hover:ring-2"
           aria-label="Next screenshots"
         >
           <motion.div

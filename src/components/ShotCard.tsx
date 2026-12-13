@@ -153,7 +153,7 @@ function ShotCard({
       {/* hope parent clicks are not propagated to children -- ie when card is clicked both Card.onClick and Card.CardContent.(Motion.div).Button.onClick is triggered  */}
       <Card
         //place hover:box-shadow
-        className={`group border-border/50 bg-card/80 hover:border-primary/50 hover:shadow-primary/10 relative h-full cursor-pointer overflow-hidden backdrop-blur-sm transition-all duration-300 hover:shadow-lg ${
+        className={`group glass-elevated hover:border-primary/50 relative h-full cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-lg hover:glow-primary-subtle ${
           isOpen ? "ring-primary border-primary ring-2" : ""
         }`}
         onClick={handleClicked}
@@ -194,11 +194,11 @@ function ShotCard({
             <motion.div
               initial={{ opacity: 0 }}
               whileHover={{ opacity: 1 }}
-              className="bg-background/80 absolute inset-0 flex items-center justify-center gap-2 opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100"
+              className="glass-subtle absolute inset-0 flex items-center justify-center gap-2 opacity-0 transition-opacity group-hover:opacity-100"
             >
               <Button
-                size="sm"
-                variant="secondary"
+                size="icon-sm"
+                variant="glass"
                 onClick={downloadShot}
                 className="h-8 w-8 p-0"
                 aria-label="Download Shot"
@@ -206,8 +206,8 @@ function ShotCard({
                 <Download className="h-4 w-4" />
               </Button>
               <Button
-                size="sm"
-                variant="secondary"
+                size="icon-sm"
+                variant="glass"
                 onClick={copyHtml}
                 className="h-8 w-8 p-0"
                 aria-label={copied ? "HTML copied" : "Copy HTML"}
@@ -221,8 +221,8 @@ function ShotCard({
               {!isViewed && (
                 //mark as viewed
                 <Button
-                  size="sm"
-                  variant="secondary"
+                  size="icon-sm"
+                  variant="glass-primary"
                   onClick={markViewed}
                   disabled={markingViewed}
                   className="h-8 w-8 p-0"

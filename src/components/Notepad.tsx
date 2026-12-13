@@ -570,7 +570,7 @@ function Notepad({ open, onOpenChange, userData }: NotepadProps) {
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
         side="left"
-        className="border-border/50 bg-card/95 flex w-full flex-col gap-0 p-0 backdrop-blur-md sm:max-w-lg"
+        className="border-border/50 bg-card/95 flex w-full flex-col gap-0 p-0 glass-elevated sm:max-w-lg"
       >
         <SheetHeader className="border-border/50 border-b p-4">
           <SheetTitle className="flex items-center gap-2">

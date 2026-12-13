@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Loader2,
   Trash2,
+  Clock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,10 +21,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
+import { ActiveBadge } from "@/components/ui/active-badge";
 import type { siteData, unviewedType } from "@/lib/types";
 import React from "react";
 import { useMutateSites } from "@/app/(main)/reactquery";
 import { useErrContext } from "@/app/(main)/ErrContext";
+import { cronToText } from "@/lib/dateformatter";
 
 interface SitesTabProps {
   sitesData: siteData[] | undefined;
@@ -71,18 +74,27 @@ function SitesTab({
   useEffect(() => {
     console.log("In SitesTab, useEffect() ran!", { selectedSite });
   }, []);
+
+  function getScheduleText(cron: string) {
+    const text = cronToText(cron);
+    return typeof text == "string" ? text : text.error;
+  }
+
   return (
     <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
-          className="border-border/50 bg-card/50 hover:bg-card hover:text-text1 text-text1 min-w-[180px] justify-between gap-2 backdrop-blur-sm"
+          className="border-border/50 bg-card/50 hover:bg-card hover:text-text1 text-text1 glass-subtle min-w-[180px] justify-between gap-2"
         >
           <div className="flex items-center gap-2">
             <Globe className="text-primary h-4 w-4" />
             <span className="max-w-30 truncate">
               {selectedSite ? (
-                selectedSite.site
+                <>
+                  {selectedSite.site}
+                  <ActiveBadge active={selectedSite.active} />
+                </>
               ) : sitesLoading ? (
                 <Loader2 className="text-primary h-6 w-6 animate-spin" />
               ) : (
@@ -110,7 +122,7 @@ function SitesTab({
 
       <DropdownMenuContent
         align="start"
-        className="border-border/50 text-text1 bg-card/95 w-55 backdrop-blur-sm"
+        className="border-border/50 text-text1 bg-card/95 glass-elevated w-55"
       >
         <AnimatePresence>
           {sitesData?.map((site, index) => {
@@ -119,6 +131,9 @@ function SitesTab({
             );
 
             console.log("In SitesTab", { thisSite, site });
+
+            const scheduleText = getScheduleText(site.cron);
+            const isSelected = site.site == selectedSite?.site;
 
             return (
               <motion.div
@@ -130,21 +145,30 @@ function SitesTab({
               >
                 <DropdownMenuItem
                   className={`flex flex-1 cursor-pointer items-center justify-between gap-2 ${
-                    site.site == selectedSite?.site ? "bg-primary/10" : ""
+                    isSelected ? "bg-primary/10" : ""
                   }`}
                   onClick={() => {
-                    site.site != selectedSite?.site && onSelectSite(site);
+                    !isSelected && onSelectSite(site);
                     setIsOpen(false);
                   }}
                 >
-                  <div className="flex items-center gap-2">
-                    <Globe className="text-muted-foreground h-3.5 w-3.5" />
-                    <span className="max-w-30 truncate text-sm">
-                      {/* replace _ with . */}
-                      {site.site}
-                    </span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <div className="flex items-center gap-2">
+                      <Globe className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
+                      <span className="max-w-30 truncate text-sm font-medium">
+                        {/* replace _ with . */}
+                        {site.site}
+                      </span>
+                      <ActiveBadge active={site.active} className="shrink-0" />
+                    </div>
+                    <div className="text-muted-foreground flex items-center gap-2 text-[11px]">
+                      <Clock className="h-3 w-3 shrink-0" />
+                      <span className="max-w-[200px] truncate">
+                        {scheduleText}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-2">
                     {(thisSite?.unvieweds?.length || 0) > 0 && (
                       <Badge
                         variant="secondary"
@@ -158,10 +182,10 @@ function SitesTab({
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="text-muted-foreground hover:text-primary"
+                      className="text-muted-foreground hover:text-primary cursor-pointer"
                       aria-label={`Open ${site.site} in new tab`}
                     >
-                      <ExternalLink className="h-3 w-3" />
+                      <ExternalLink className="h-3 w-3 shrink-0" />
                     </a>
                   </div>
                 </DropdownMenuItem>

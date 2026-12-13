@@ -53,10 +53,10 @@ export function ErrDialog() {
           transition={timing}
           className={cn(
             //fix layout for both mobile and desktop;
-            "group/main ring-border absolute top-20 left-1/2 z-5 flex -translate-x-1/2 items-center justify-center rounded-4xl bg-linear-180 p-1 px-8 py-4 font-semibold text-white/80 shadow-md ring-2 shadow-black backdrop-blur-xl",
+            "group/main ring-border absolute top-20 left-1/2 z-5 flex -translate-x-1/2 items-center justify-center rounded-4xl p-1 px-8 py-4 font-semibold text-white/80 shadow-md ring-2 glass-elevated",
             errBody?.danger == false
-              ? "from-stone-600/10 to-stone-400/20"
-              : "from-red-300/10 to-red-400/20 hover:from-red-300/30 hover:to-red-400/40",
+              ? "glow-secondary-subtle"
+              : "glow-destructive",
           )}
         >
           <motion.div className="flex flex-col gap-2">
@@ -86,7 +86,7 @@ export function ErrDialog() {
                 <motion.p
                   id="message"
                   key={23}
-                  className="bg-cardInner flex items-center overflow-hidden rounded-xl p-4 font-normal"
+                  className="glass flex items-center overflow-hidden rounded-xl p-4 font-normal"
                 >
                   {errBody?.msg || ""}
                 </motion.p>

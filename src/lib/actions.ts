@@ -1,5 +1,6 @@
 // src/lib/actions.ts
 // Change: normalize note timestamps to ISO strings before returning savedAt to client state.
+// Change: reject admin-log reads and mutations when the authenticated tier is below 3.
 // TODO: Should ratelimit most of these functions eg ones that allow refetching like notifications or shots to prevent DDOS/DB overload
 
 "use server";
@@ -469,6 +470,9 @@ export async function delNoti({ ids, adminLogs }: notificationQuery) {
   const { user, tier } = await validateSession();
   if (!user) throw new Error("Unknown User!");
 
+  if (adminLogs && (tier || 0) < 3)
+    throw new Error("Admin log access is not authorized.");
+
   const adminLog = !!adminLogs && (tier || 0) >= 3;
 
   const notiData = { ids, user };
@@ -489,6 +493,9 @@ export async function getNoti({ id, next, adminLogs }: notificationQuery) {
   const { user, tier } = await validateSession();
   if (!user) throw new Error("Unknown User!");
 
+  if (adminLogs && (tier || 0) < 3)
+    throw new Error("Admin log access is not authorized.");
+
   const adminRole = !!adminLogs && (tier || 0) >= 3;
 
   const { notificationData, error } = await getNotification({
@@ -507,6 +514,9 @@ export async function readNoti({ ids, adminLogs, readAll }: notificationQuery) {
 
   const { user, tier } = await validateSession();
   if (!user) throw new Error("Unknown User!");
+
+  if (adminLogs && (tier || 0) < 3)
+    throw new Error("Admin log access is not authorized.");
 
   const adminRole = !!adminLogs && (tier || 0) >= 3;
 

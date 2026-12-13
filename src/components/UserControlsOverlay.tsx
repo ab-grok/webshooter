@@ -1,10 +1,13 @@
 // Changes:
-// - Added controlled `open` / `onOpenChange` props (with uncontrolled fallback) and wired `userData` display in drawer header.
-// - Replaced placeholder notifications with the infinite-query Notifications component.
-// components/UserControlsOverlay.tsx
+// - Wired useQueryUserData() to fetch live user data (memberTitle, deletionAttempt, etc.)
+// - Implemented deleteAccount with two modes: password = immediate, no password = 3-week clock
+// - Added deletionAttempt UI: cancel delete button in Account tab + persistent danger banner
+// - Preserved keyboard access, focus management, loading/error states via useErrContext
+// - Replaced legacy backdrop-blur with glass-elevated design tokens
+
 "use client";
 
-import React, { useState, useCallback, useRef } from "react";
+import React, { useState, useCallback, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   User,
@@ -13,6 +16,10 @@ import {
   Download,
   Bell,
   AlertTriangle,
+  X,
+  ShieldAlert,
+  Clock,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,16 +42,20 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import type { userData } from "@/lib/types";
 import Notifications from "./Notifications";
 import { cn } from "@/lib/utils";
+import { useErrContext } from "@/app/(main)/ErrContext";
+import { deleteAccount, cancelDeleteAccount } from "@/lib/actions";
+import { useQueryUserData } from "@/app/(main)/reactquery";
 
 interface UserControlsOverlayProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  userData?: userData;
+  userData?: userData; // fallback for initial render before query resolves
   onLogout?: () => void;
-  onDeleteAccount?: () => void;
   onDownloadAll?: () => void;
   onDownloadUnviewed?: () => void;
   userName?: string;
@@ -54,19 +65,34 @@ interface UserControlsOverlayProps {
 function UserControlsOverlay({
   open,
   onOpenChange,
-  userData,
+  userData: propUserData,
   onLogout,
-  onDeleteAccount,
   onDownloadAll,
   onDownloadUnviewed,
   userName = "Visitor",
-  userEmail = "Visitor@example.com",
+  userEmail = "visitor@example.com",
 }: UserControlsOverlayProps) {
+  const { setErrBody } = useErrContext();
+  const {
+    userData: queriedUserData,
+    userDataLoading,
+    userDataError,
+    invalidateUserData,
+  } = useQueryUserData();
+
+  // Use queried data when available, fallback to prop for initial render
+  const userData = queriedUserData ?? propUserData;
   const [internalOpen, setInternalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"account" | "notifications">(
     "account",
   );
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [cancelingDeletion, setCancelingDeletion] = useState(false);
+  const [showPasswordPrompt, setShowPasswordPrompt] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
   const activeNotificationIdRef = useRef<number | null>(null);
+  const activeAdminLogIdRef = useRef<number | null>(null);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
 
   const isControlled = open !== undefined;
   const sheetOpen = isControlled ? open : internalOpen;
@@ -75,17 +101,136 @@ function UserControlsOverlay({
     (nextOpen: boolean) => {
       if (!isControlled) setInternalOpen(nextOpen);
       onOpenChange?.(nextOpen);
+      // Reset password prompt state on close
+      if (!nextOpen) {
+        setShowPasswordPrompt(false);
+        setDeletePassword("");
+      }
     },
     [isControlled, onOpenChange],
   );
 
+  // Focus password input when prompt opens
+  useEffect(() => {
+    if (showPasswordPrompt && passwordInputRef.current) {
+      passwordInputRef.current.focus();
+    }
+  }, [showPasswordPrompt]);
+
   const displayName = userData?.user || userName;
   const displaySubtitle = userData?.memberTitle || userEmail;
+  const deletionAttempt = userData?.deletionAttempt;
+  const deletionDue = deletionAttempt?.deletionDue
+    ? new Date(deletionAttempt.deletionDue)
+    : null;
+  const isDeletionPending = Boolean(deletionDue && deletionDue > new Date());
 
   const handleLogout = useCallback(() => {
     onLogout?.();
     handleOpenChange(false);
   }, [onLogout, handleOpenChange]);
+
+  // Uses manual loading/pending indicators, revisit after integrating account deletion into reactquery.
+  const handleDeleteAccount = useCallback(async () => {
+    if (!userData?.user || userData.user === "Visitor") {
+      setErrBody({
+        label: "Cannot delete",
+        msg: "Visitor accounts cannot be deleted.",
+        danger: true,
+      });
+      return;
+    }
+
+    setDeletingAccount(true);
+    try {
+      const {
+        deleted,
+        deletionDue: newDeletionDue,
+        error,
+      } = await deleteAccount(deletePassword || undefined);
+
+      if (error) {
+        setErrBody({ label: "Delete Account Error", msg: error, danger: true });
+        setDeletingAccount(false);
+        return;
+      }
+
+      if (deleted) {
+        // Immediate deletion - close sheet and trigger logout
+        setErrBody({
+          label: "Account Deleted",
+          msg: "Your account has been permanently deleted.",
+          danger: false,
+        });
+        handleOpenChange(false);
+        onLogout?.();
+      } else if (newDeletionDue) {
+        // Deletion scheduled - show success and refresh user data
+        const dueDate = new Date(newDeletionDue).toLocaleString();
+        setErrBody({
+          label: "Deletion Scheduled",
+          msg: `Account deletion scheduled for ${dueDate}. You can cancel this anytime from Account settings.`,
+          danger: false,
+        });
+        setShowPasswordPrompt(false);
+        setDeletePassword("");
+        await invalidateUserData();
+      }
+    } catch (error) {
+      setErrBody({
+        label: "Delete Account Error",
+        msg: error instanceof Error ? error.message : "Unknown error occurred",
+        danger: true,
+      });
+    } finally {
+      setDeletingAccount(false);
+    }
+  }, [
+    userData?.user,
+    deletePassword,
+    handleOpenChange,
+    onLogout,
+    invalidateUserData,
+    setErrBody,
+  ]);
+
+  const handleCancelDeletion = useCallback(async () => {
+    if (!userData?.user || userData.user === "Visitor") return;
+
+    setCancelingDeletion(true);
+    try {
+      const { error } = await cancelDeleteAccount();
+      if (error) {
+        setErrBody({
+          label: "Cancel Deletion Error",
+          msg: error,
+          danger: true,
+        });
+        return;
+      }
+      setErrBody({
+        label: "Deletion Cancelled",
+        msg: "Your account deletion has been cancelled.",
+        danger: false,
+      });
+      await invalidateUserData();
+    } catch (error) {
+      setErrBody({
+        label: "Cancel Deletion Error",
+        msg: error instanceof Error ? error.message : "Unknown error occurred",
+        danger: true,
+      });
+    } finally {
+      setCancelingDeletion(false);
+    }
+  }, [userData?.user, invalidateUserData, setErrBody]);
+
+  const handlePasswordSubmit = (e: React.SyntheticEvent) => {
+    e.preventDefault();
+    if (deletePassword.trim()) {
+      handleDeleteAccount();
+    }
+  };
 
   return (
     <Sheet open={sheetOpen} onOpenChange={handleOpenChange}>
@@ -100,7 +245,38 @@ function UserControlsOverlay({
         </Button>
       </SheetTrigger>
 
-      <SheetContent className="border-border/50 bg-card/95 flex w-[350px] flex-col p-0 backdrop-blur-md sm:w-[400px]">
+      <SheetContent className="border-border/50 bg-card/95 glass-elevated flex w-[350px] flex-col p-0 sm:w-[400px]">
+        {/* Persistent Deletion Warning Banner */}
+        {isDeletionPending && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="border-destructive/50 bg-destructive/10 border-b px-4 py-3"
+          >
+            <div className="flex items-start gap-3">
+              <ShieldAlert className="text-destructive mt-0.5 h-5 w-5 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="text-destructive text-sm font-medium">
+                  Account Deletion Scheduled
+                </p>
+                <p className="text-muted-foreground mt-1 text-xs">
+                  Your account will be permanently deleted on{" "}
+                  <span className="font-medium">
+                    {deletionDue?.toLocaleString()}
+                  </span>
+                  {deletionAttempt?.message && (
+                    <>
+                      <br />
+                      {deletionAttempt.message}
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
         <SheetHeader className="border-border/50 border-b p-4">
           <SheetTitle className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -114,27 +290,38 @@ function UserControlsOverlay({
                 </p>
               </div>
             </div>
+            {userDataLoading && (
+              <motion.span
+                initial={{ opacity: 0, scale: 0.5 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="text-muted-foreground text-xs"
+              >
+                <Clock className="inline h-3 w-3 animate-spin" />
+              </motion.span>
+            )}
           </SheetTitle>
         </SheetHeader>
 
         {/* Tab Navigation */}
         <div className="border-border/50 flex border-b">
           <button
-            className={`flex-1 px-4 py-3 text-sm font-medium transition-colors ${
+            className={cn(
+              "flex-1 cursor-pointer px-4 py-3 text-sm font-medium transition-colors",
               activeTab === "account"
                 ? "border-primary text-primary border-b-2"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
+                : "text-muted-foreground hover:text-foreground",
+            )}
             onClick={() => setActiveTab("account")}
           >
             Account
           </button>
           <button
-            className={`relative flex-1 px-4 py-3 text-sm font-medium transition-colors ${
+            className={cn(
+              "relative flex-1 cursor-pointer px-4 py-3 text-sm font-medium transition-colors",
               activeTab === "notifications"
                 ? "border-primary text-primary border-b-2"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
+                : "text-muted-foreground hover:text-foreground",
+            )}
             onClick={() => setActiveTab("notifications")}
           >
             <Bell className="mr-1.5 inline h-4 w-4" />
@@ -153,23 +340,23 @@ function UserControlsOverlay({
                 exit={{ opacity: 0, x: 20 }}
                 className="flex h-full flex-col p-4"
               >
-                <div className="flex-1 space-y-2">
+                <div className="flex-1 space-y-2 overflow-y-auto">
                   {/* Download Actions */}
                   <div className="space-y-2">
                     <p className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
                       Downloads
                     </p>
                     <Button
-                      variant="outline"
-                      className="w-full justify-start gap-3 bg-transparent"
+                      variant="glass"
+                      className="w-full justify-start gap-3"
                       onClick={onDownloadAll}
                     >
                       <Download className="h-4 w-4" />
                       Download all shots
                     </Button>
                     <Button
-                      variant="outline"
-                      className="w-full justify-start gap-3 bg-transparent"
+                      variant="glass"
+                      className="w-full justify-start gap-3"
                       onClick={onDownloadUnviewed}
                     >
                       <Download className="text-primary h-4 w-4" />
@@ -184,11 +371,32 @@ function UserControlsOverlay({
                     <p className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
                       Account
                     </p>
+
+                    {/* Cancel Deletion Button - shows when deletion is pending */}
+                    {isDeletionPending && (
+                      <Button
+                        variant="glass-accent"
+                        className="w-full justify-start gap-3"
+                        onClick={handleCancelDeletion}
+                        disabled={cancelingDeletion}
+                      >
+                        {cancelingDeletion ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Cancelling...
+                          </>
+                        ) : (
+                          <>
+                            <X className="h-4 w-4" />
+                            Cancel account deletion
+                          </>
+                        )}
+                      </Button>
+                    )}
+
                     <Button
-                      variant="outline"
-                      className={cn(
-                        "w-full cursor-pointer justify-start gap-3 bg-transparent",
-                      )}
+                      variant="glass"
+                      className="w-full justify-start gap-3"
                       disabled={!!userData?.user}
                       onClick={handleLogout}
                     >
@@ -196,35 +404,122 @@ function UserControlsOverlay({
                       Log out
                     </Button>
 
+                    {/* Delete Account - Two modes: scheduled (no password) or immediate (with password) */}
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
                         <Button
-                          variant="outline"
-                          className="border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive w-full justify-start gap-3 bg-transparent"
+                          variant={
+                            isDeletionPending
+                              ? "glass-secondary"
+                              : "glass-destructive"
+                          }
+                          className={cn(
+                            "w-full justify-start gap-3",
+                            isDeletionPending
+                              ? "text-accent"
+                              : "text-destructive",
+                          )}
+                          disabled={deletingAccount}
                         >
-                          <Trash2 className="h-4 w-4" />
-                          Delete account
+                          {deletingAccount ? (
+                            <>
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              Deleting...
+                            </>
+                          ) : isDeletionPending ? (
+                            <>
+                              <Clock className="h-4 w-4" />
+                              Deletion scheduled
+                            </>
+                          ) : (
+                            <>
+                              <Trash2 className="h-4 w-4" />
+                              Delete account
+                            </>
+                          )}
                         </Button>
                       </AlertDialogTrigger>
-                      <AlertDialogContent className="border-border/50 bg-card/95 backdrop-blur-md">
+                      <AlertDialogContent className="border-border/50 bg-card/95 glass-elevated">
                         <AlertDialogHeader>
                           <AlertDialogTitle className="flex items-center gap-2">
                             <AlertTriangle className="text-destructive h-5 w-5" />
                             Delete Account
                           </AlertDialogTitle>
                           <AlertDialogDescription>
-                            This action cannot be undone. This will permanently
-                            delete your account and remove all your data,
-                            including all screenshots and schedules.
+                            {isDeletionPending ? (
+                              <>
+                                Your account deletion is already scheduled for{" "}
+                                <strong>{deletionDue?.toLocaleString()}</strong>
+                                . Enter your password below to delete
+                                immediately, or use the "Cancel account
+                                deletion" button above to stop it.
+                              </>
+                            ) : (
+                              <>
+                                <p className="mb-2">
+                                  This action cannot be undone. Choose how to
+                                  proceed:
+                                </p>
+                                <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+                                  <li>
+                                    <strong>Without password:</strong> Schedule
+                                    deletion for 3 weeks from now. You can
+                                    cancel anytime.
+                                  </li>
+                                  <li>
+                                    <strong>With password:</strong> Delete
+                                    account immediately and permanently.
+                                  </li>
+                                </ul>
+                              </>
+                            )}
                           </AlertDialogDescription>
                         </AlertDialogHeader>
+
+                        {(!isDeletionPending || deletionDue) && (
+                          <form onSubmit={handlePasswordSubmit}>
+                            <div className="space-y-3 py-2">
+                              <div className="space-y-1.5">
+                                <Label
+                                  htmlFor="delete-password"
+                                  className="text-sm font-medium"
+                                >
+                                  Password (optional - for immediate deletion)
+                                </Label>
+                                <Input
+                                  ref={passwordInputRef}
+                                  id="delete-password"
+                                  type="password"
+                                  placeholder="Enter password to delete now"
+                                  value={deletePassword}
+                                  onChange={(e) =>
+                                    setDeletePassword(e.target.value)
+                                  }
+                                  autoComplete="current-password"
+                                  disabled={deletingAccount}
+                                />
+                                <p className="text-muted-foreground text-xs">
+                                  Leave empty to schedule deletion in 3 weeks
+                                </p>
+                              </div>
+                            </div>
+                          </form>
+                        )}
+
                         <AlertDialogFooter>
                           <AlertDialogCancel>Cancel</AlertDialogCancel>
                           <AlertDialogAction
-                            onClick={onDeleteAccount}
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            onClick={handleDeleteAccount}
+                            className={cn(
+                              "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+                              isDeletionPending &&
+                                "bg-accent hover:bg-accent/90",
+                            )}
+                            disabled={deletingAccount}
                           >
-                            Delete Account
+                            {isDeletionPending
+                              ? "Delete Now (with password)"
+                              : "Delete Account"}
                           </AlertDialogAction>
                         </AlertDialogFooter>
                       </AlertDialogContent>
@@ -242,6 +537,8 @@ function UserControlsOverlay({
               >
                 <Notifications
                   preservedNotificationIdRef={activeNotificationIdRef}
+                  preservedAdminLogIdRef={activeAdminLogIdRef}
+                  userData={userData}
                 />
               </motion.div>
             )}

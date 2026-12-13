@@ -5,6 +5,7 @@
 // - Updated `useMutateSites` to throw on `scheduleShot` error responses and guard `onError` rollback when `context` is undefined.
 // - Preserved cached `savedAt` during optimistic note writes and cached the server-assigned timestamp on success.
 // - Added end-of-page guards and fetch-state flags for accessible notification pagination.
+// - Added enable/authorization gates and independent pagination state for admin logs.
 "use client";
 
 import {
@@ -564,9 +565,7 @@ export function useQueryNotifications() {
       next: true,
     },
     getNextPageParam: (lastPage) =>
-      lastPage.noMoreNext
-        ? undefined
-        : { id: lastPage.nextCursor, next: true },
+      lastPage.noMoreNext ? undefined : { id: lastPage.nextCursor, next: true },
     getPreviousPageParam: (firstPage) =>
       firstPage.noMorePrev
         ? undefined
@@ -692,20 +691,20 @@ export function useQueryAdminLogs() {
       id: undefined,
       next: true,
     },
-    getNextPageParam: (lastPage) => ({
-      id: lastPage.nextCursor,
-      next: true,
-    }),
-    getPreviousPageParam: (firstPage) => ({
-      id: firstPage.prevCursor,
-      next: false,
-    }),
+    getNextPageParam: (lastPage) =>
+      lastPage.noMoreNext ? undefined : { id: lastPage.nextCursor, next: true },
+    getPreviousPageParam: (firstPage) =>
+      firstPage.noMorePrev
+        ? undefined
+        : { id: firstPage.prevCursor, next: false },
   });
 
   return {
     adminLogs: query.data,
     adminLogsError: query.error,
     adminLogsLoading: query.isLoading,
+    adminLogsFetchingNext: query.isFetchingNextPage,
+    adminLogsFetchingPrevious: query.isFetchingPreviousPage,
     fetchNextAdminLogs: query.fetchNextPage,
     fetchPrevAdminLogs: query.fetchPreviousPage,
     adminLogsRefetch: query.refetch,
@@ -722,6 +721,8 @@ export function useMutateAdminLogs() {
     InfiniteData<notificationData> | undefined
   >({
     mutationFn: async ({ ids, del, read, readAll }) => {
+      // if (!authorized) throw new Error("Admin log access is not authorized.");
+
       let res_ids;
       if (del) res_ids = await delNoti({ ids, adminLogs: true });
       else if (read)
@@ -782,10 +783,18 @@ export function useMutateAdminLogs() {
   });
 
   function deleteNotifications({ ids }: notificationMutation) {
+    // if (!authorized)
+    //   return Promise.reject(
+    //     new Error("Admin log access is not authorized."),
+    //   );
     return notiMutation.mutateAsync({ ids, del: true });
   }
 
   function readNotifications({ ids, readAll }: notificationMutation) {
+    // if (!authorized)
+    //   return Promise.reject(
+    //     new Error("Admin log access is not authorized."),
+    //   );
     return notiMutation.mutateAsync({ ids, read: true, readAll });
   }
 

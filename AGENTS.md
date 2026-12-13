@@ -1,65 +1,80 @@
-# WebShooter Development Guidelines
+project:
 
-## General Principles
+    name: WebShooter
 
-- Preserve existing backend behaviour unless explicitly instructed otherwise.
-- Prefer modifying existing code over large rewrites.
-- Explain all significant changes before implementation.
-- Maintain TypeScript strict typing.
-- Avoid introducing unnecessary dependencies but make productive installs that provide requested functionality.
+principles:
 
----
+    preserve_backend_behaviour: true
+    prefer_modification_over_rewrites: true
+    maintain_typescript_strict_typing: true
 
-## Documentation Requirements
+dependency_policy:
 
-### Change Overview
+    avoid_unnecessary_dependencies: true
+    allow_productive_dependencies: true
 
-For every modified file, add a concise change summary at the top of the file or include to the already existing.
+workflow:
 
-Example:
+    before_implementation:
+        - explain_significant_changes
 
-/\*\*
+documentation:
 
-- Changes:
-- - Added optimistic React Query cache update.
-- - Added note hydration protection.
-- - Refactored note save mutation.
-    \*/
+    change_overview:
+    required: true
 
----
+    format: |
+      /**
+       * Changes:
+       * - Added optimistic React Query cache update.
+       * - Added note hydration protection.
+       * - Refactored note mutation.
+       */
 
-### AI Generated Code Documentation
+    AI_generated_code_block_comments:
+    required: true
 
-Every non-trivial AI-generated block must contain comments explaining:
+    explain:
+        - functionality
+        - reasoning
+        - edge_cases
 
-- functionality
-- reason
-- Potential edge cases
+    example: |
+      // What: Prevent duplicate hydration.
+      // Why: React Query refresh could overwrite active user edits.
+      // Edge Case: Query refresh while typing.
 
-Example:
+Component_and_module_implementation_strategy:
 
-// What: Prevent duplicate note hydration.
-// Why: Without this guard, a React Query refresh could overwrite
-// active editor content while the user is typing.
+    prefer:
 
----
+        - established_libraries
+        - shadcn_components
+        - react_query
+        - zod
 
-## Preferred Implementation Strategy
+    avoid:
 
-When functionality can be safely obtained from a well-maintained library:
+        - reinventing_existing_solutions
+        - building_custom_replacements_for_mature_libraries
 
-Prefer:
+performance:
 
-- Preexisting Component installs over custom logic implementation. Like zod for form validation or ReactQuery for server-client data caching
-- ShadCN components over custom UI implementation
+    requirements:
 
-Do not reinvent functionality already handled by a production-grade library.
+        - minimise_rerenders
+        - avoid_unnecessary_useEffect_usage
+        - debounce_network_operations
+        - memoise_when_beneficial
 
----
+required_files:
 
-## Performance Requirements
+    styling:
 
-- Minimise rerenders.
-- Avoid unnecessary useEffect usage.
-- Debounce network operations where appropriate.
-- Prefer memoisation only when there is measurable benefit.
+        - STYLES.md
+
+instructions:
+
+        - Read AGENTS.md before planning.
+        - Read STYLES.md before frontend work.
+        - Respect both files throughout implementation.

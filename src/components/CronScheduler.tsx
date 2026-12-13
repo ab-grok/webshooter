@@ -242,10 +242,10 @@ function CronScheduler({
     // Change to vertical stack for Mobile
     <motion.div
       layout
-      className="scheduleGradient cronBox border-border/50 flex flex-col gap-6 rounded-3xl p-4 backdrop-blur-3xl lg:flex-row"
+      className="scheduleGradient cronBox border-border/50 flex flex-col gap-6 rounded-3xl p-4 glass lg:flex-row"
     >
       {/* URL Input & Preview */}
-      <Card className="cardGradient border-border/50 border-2 shadow-md backdrop-blur-sm">
+      <Card className="glass-elevated">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <Search className="text-primary h-5 w-5" />
@@ -311,7 +311,7 @@ function CronScheduler({
       {/* Cron Configuration */}
       {/* Add an `Crons` button that displays existing app crons */}
 
-      <Card className="border-border/50 cardGradient border-2 shadow-md backdrop-blur-sm">
+      <Card className="glass-elevated">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <Clock className="text-primary h-5 w-5" />
@@ -505,7 +505,8 @@ function CronScheduler({
 
           {/* Submit Button */}
           <Button
-            className="w-full cursor-pointer gap-2"
+            variant="neon-primary"
+            className="w-full gap-2"
             disabled={!canSubmit || isSubmitting}
             onClick={handleSubmit}
           >

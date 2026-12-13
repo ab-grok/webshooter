@@ -28,6 +28,7 @@ export type userData = {
   tier?: number;
   maxCrons?: number;
   userSites?: userSites;
+  deletionAttempt?: { deletionDue: Date; message: string };
 };
 
 export type handleDownload = {

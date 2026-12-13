@@ -258,7 +258,7 @@ function SelectedViewer({
 
   if (!shot) {
     return (
-      <div className="border-border bg-card/30 flex h-full items-center justify-center rounded-xl border border-dashed backdrop-blur-sm">
+      <div className="border-border bg-card/30 flex h-full items-center justify-center rounded-xl border border-dashed glass-subtle">
         <div className="text-center">
           <ImageIcon className="text-muted-foreground/50 mx-auto h-12 w-12" />
           <p className="text-muted-foreground mt-4">
@@ -275,7 +275,7 @@ function SelectedViewer({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       tabIndex={0}
-      className={`border-border bg-card/80 flex h-full flex-col overflow-hidden rounded-xl border backdrop-blur-sm ${
+      className={`border-border bg-card/80 flex h-full flex-col overflow-hidden rounded-xl border glass-elevated ${
         isFullscreen ? "fixed inset-0 z-50 rounded-none" : ""
       }`}
     >

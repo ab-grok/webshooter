@@ -3,124 +3,231 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Futuristic dark theme with cyan/teal accents */
-.light {
-  --background: oklch(0.95 0.05 330); /* soft pink background */
-  --background2: oklch(75.586% 0.21369 327.413); /* soft pink background */
-  --foreground: oklch(0.25 0.08 300); /* deep purple text */
-  --card-foreground: oklch(0.25 0.08 300);
-  --card: oklch(0.92 0.06 330);
-  --cardInner: oklch(65.335% 0.00007 271.152);
-  --popover: oklch(0.93 0.05 330);
-  --label: oklch(85.142% 0.0001 271.152);
-  --popover-foreground: oklch(0.25 0.08 300);
-  --primary: oklch(88.612% 0.14368 126.966); /* neon pink */
-  --primary-foreground: oklch(0.1 0.02 300);
-  --secondary: oklch(0.7 0.15 280); /* violet secondary */
-  --secondary-foreground: oklch(0.95 0.05 330);
-  --muted: oklch(0.85 0.05 300);
-  --muted-foreground: oklch(0.45 0.08 300);
-  --accent: oklch(0.75 0.18 280); /* purple accent */
-  --accent-foreground: oklch(0.1 0.02 300);
-  --destructive: oklch(0.55 0.22 25);
-  --destructive-foreground: oklch(0.95 0.05 330);
-  --border: oklch(61.335% 0.00007 271.152); /*stone*/
-  --input: oklch(0.7 0.08 300);
-  --ring: oklch(0.75 0.18 330);
-  --chart-1: oklch(0.75 0.18 330);
-  --chart-2: oklch(0.7 0.15 280);
-  --chart-3: oklch(0.65 0.15 300);
-  --chart-4: oklch(0.7 0.15 140);
-  --chart-5: oklch(0.65 0.2 320);
-  --radius: 0.7rem;
-  --sidebar: oklch(0.93 0.05 330);
-  --sidebar-foreground: oklch(0.25 0.08 300);
-  --sidebar-primary: oklch(0.75 0.18 330);
-  --sidebar-primary-foreground: oklch(0.1 0.02 300);
-  --sidebar-accent: oklch(0.7 0.15 280);
-  --sidebar-accent-foreground: oklch(0.95 0.05 330);
-  --sidebar-border: oklch(0.7 0.08 300);
-  --sidebar-ring: oklch(0.75 0.18 330);
-}
+/* ============================================================================
+   DESIGN TOKENS — Theme Variables (Light/Dark)
+   Source of truth for colours, typography, spacing, radii
+   ============================================================================ */
 
-.dark {
-  --background: oklch(11.369% 0.03048 298.079); /* deep purple background */
-  --background2: oklch(27.203% 0.10362 332.919); /* deep purple background */
-  --stone1: oklch(43.495% 0.00005 271.152); /* deep purple background */
-  --stone2: oklch(35.233% 0.00004 271.152); /* deep purple background */
-  --button1: oklch(72.496% 0.19413 329.96); /* neon pink */
-  --button2: oklch(54.582% 0.21446 355.221); /* neon pink */
-  --button3: oklch(81.261% 0.09532 213.677); /* neon pink */
-  --foreground: oklch(0.9 0.05 330); /* light pink text */
-  --card: oklch(0.15 0.06 300);
-  --card2: oklch(34.54% 0.17308 294.599);
-  --logBox: rgba(94, 21, 142, 0.2);
-  --signBox: rgba(21, 142, 82, 0.2);
-  --cronBox: rgba(128, 142, 21, 0.2);
-  --card-foreground: oklch(0.9 0.05 330);
-  --cardInner: oklch(47.12% 0.00005 271.152 / 0.178);
-  --text1: oklch(78.577% 0.00009 271.152);
-  --label: oklch(85.142% 0.0001 271.152);
-  --popover: oklch(0.12 0.05 300);
-  --popover-foreground: oklch(0.9 0.05 330);
-  --primary: oklch(68.874% 0.06947 327.915); /* neon pink */
-  --primary-foreground: oklch(0.1 0.02 300);
-  --secondary: oklch(0.55 0.15 280); /* violet secondary */
-  --secondary-foreground: oklch(0.9 0.05 330);
-  --muted: oklch(0.25 0.05 300);
-  --muted-foreground: oklch(0.7 0.08 330);
-  --accent: oklch(0.65 0.18 280);
-  --accent-foreground: oklch(0.9 0.05 330);
-  --destructive: oklch(0.55 0.22 25);
-  --destructive-foreground: oklch(0.9 0.05 330);
-  --border: oklch(0.3 0.08 300);
-  --input: oklch(0.3 0.08 300);
-  --ring: oklch(0.65 0.18 330);
+:root {
+  /* ---- Radii ---- */
   --radius: 0.75rem;
-  --sidebar: oklch(0.12 0.05 300);
-  --sidebar-foreground: oklch(0.9 0.05 330);
-  --sidebar-primary: oklch(0.65 0.18 330);
-  --sidebar-primary-foreground: oklch(0.1 0.02 300);
-  --sidebar-accent: oklch(0.55 0.15 280);
-  --sidebar-accent-foreground: oklch(0.9 0.05 330);
-  --sidebar-border: oklch(0.3 0.08 300);
-  --sidebar-ring: oklch(0.65 0.18 330);
-}
-
-@theme inline {
-  --font-sans: "Geist", "Geist Fallback";
-  --font-mono: "Geist Mono", "Geist Mono Fallback";
-  --color-background: var(--background);
-  --color-stone1: var(--stone1);
-  --color-stone2: var(--stone2);
-  --color-button1: var(--button1);
-  --color-button2: var(--button2);
-  --color-background2: var(--background2);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-text1: var(--text1);
-  --color-label: var(--label);
-  --color-card-foreground: var(--card-foreground);
-  --color-cardInner: var(--cardInner);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-full: 9999px;
+
+  /* ---- Transitions ---- */
+  --transition-fast: 120ms ease;
+  --transition-base: 200ms ease;
+  --transition-slow: 350ms ease;
+  --transition-spring: 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* ---- Shadows ---- */
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg:
+    0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-xl:
+    0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+}
+
+.light {
+  /* ---- Base Colours ---- */
+  --background: oklch(0.98 0.005 330);
+  --background-elevated: oklch(1 0 0);
+  --background-muted: oklch(0.95 0.01 330);
+  --foreground: oklch(0.15 0.03 300);
+  --foreground-muted: oklch(0.45 0.03 300);
+
+  /* ---- Card ---- */
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.15 0.03 300);
+  --card-border: oklch(0.88 0.01 300);
+
+  /* ---- Popover ---- */
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.15 0.03 300);
+
+  /* ---- Primary (Neon Cyan) ---- */
+  --primary: oklch(0.72 0.18 195); /* neon cyan */
+  --primary-foreground: oklch(0.1 0.02 300);
+  --primary-glow: oklch(0.72 0.18 195 / 0.4);
+  --primary-muted: oklch(0.9 0.05 195);
+
+  /* ---- Secondary (Neon Violet) ---- */
+  --secondary: oklch(0.68 0.16 280); /* neon violet */
+  --secondary-foreground: oklch(0.98 0.01 300);
+  --secondary-glow: oklch(0.68 0.16 280 / 0.4);
+  --secondary-muted: oklch(0.92 0.04 280);
+
+  /* ---- Accent (Neon Magenta) ---- */
+  --accent: oklch(0.65 0.22 330); /* neon magenta */
+  --accent-foreground: oklch(0.98 0.01 300);
+  --accent-glow: oklch(0.65 0.22 330 / 0.4);
+  --accent-muted: oklch(0.93 0.05 330);
+
+  /* ---- Destructive ---- */
+  --destructive: oklch(0.58 0.22 25);
+  --destructive-foreground: oklch(0.98 0.01 300);
+  --destructive-glow: oklch(0.58 0.22 25 / 0.4);
+
+  /* ---- Muted ---- */
+  --muted: oklch(0.94 0.01 300);
+  --muted-foreground: oklch(0.5 0.02 300);
+
+  /* ---- Border / Input / Ring ---- */
+  --border: oklch(0.88 0.01 300);
+  --input: oklch(0.92 0.01 300);
+  --ring: oklch(0.72 0.18 195);
+
+  /* ---- Sidebar ---- */
+  --sidebar: oklch(0.98 0.005 330);
+  --sidebar-foreground: oklch(0.15 0.03 300);
+  --sidebar-primary: oklch(0.72 0.18 195);
+  --sidebar-primary-foreground: oklch(0.1 0.02 300);
+  --sidebar-accent: oklch(0.94 0.01 300);
+  --sidebar-accent-foreground: oklch(0.15 0.03 300);
+  --sidebar-border: oklch(0.88 0.01 300);
+  --sidebar-ring: oklch(0.72 0.18 195);
+
+  /* ---- Glassmorphism ---- */
+  --glass-bg: oklch(1 0 0 / 0.7);
+  --glass-border: oklch(1 0 0 / 0.2);
+  --glass-shadow: 0 8px 32px 0 rgb(0 0 0 / 0.08);
+  --glass-blur: blur(20px);
+
+  /* ---- Neon Glow Intensities ---- */
+  --glow-subtle: 0 0 20px 0;
+  --glow-medium: 0 0 30px 5px;
+  --glow-strong: 0 0 50px 10px;
+  --glow-inset: inset 0 0 20px 0;
+}
+
+.dark {
+  /* ---- Base Colours ---- */
+  --background: oklch(0.08 0.02 280);
+  --background-elevated: oklch(0.12 0.02 280);
+  --background-muted: oklch(0.1 0.02 280);
+  --foreground: oklch(0.95 0.02 300);
+  --foreground-muted: oklch(0.65 0.02 300);
+
+  /* ---- Card ---- */
+  --card: oklch(0.12 0.02 280);
+  --card-foreground: oklch(0.95 0.02 300);
+  --card-border: oklch(0.2 0.02 280);
+
+  /* ---- Popover ---- */
+  --popover: oklch(0.1 0.02 280);
+  --popover-foreground: oklch(0.95 0.02 300);
+
+  /* ---- Primary (Neon Cyan) ---- */
+  --primary: oklch(0.75 0.2 195); /* brighter in dark */
+  --primary-foreground: oklch(0.08 0.02 280);
+  --primary-glow: oklch(0.75 0.2 195 / 0.5);
+  --primary-muted: oklch(0.18 0.06 195);
+
+  /* ---- Secondary (Neon Violet) ---- */
+  --secondary: oklch(0.7 0.18 280);
+  --secondary-foreground: oklch(0.08 0.02 280);
+  --secondary-glow: oklch(0.7 0.18 280 / 0.5);
+  --secondary-muted: oklch(0.18 0.06 280);
+
+  /* ---- Accent (Neon Magenta) ---- */
+  --accent: oklch(0.7 0.24 330);
+  --accent-foreground: oklch(0.08 0.02 280);
+  --accent-glow: oklch(0.7 0.24 330 / 0.5);
+  --accent-muted: oklch(0.18 0.07 330);
+
+  /* ---- Destructive ---- */
+  --destructive: oklch(0.6 0.24 25);
+  --destructive-foreground: oklch(0.98 0.01 300);
+  --destructive-glow: oklch(0.6 0.24 25 / 0.5);
+
+  /* ---- Muted ---- */
+  --muted: oklch(0.15 0.02 280);
+  --muted-foreground: oklch(0.6 0.02 300);
+
+  /* ---- Border / Input / Ring ---- */
+  --border: oklch(0.2 0.02 280);
+  --input: oklch(0.18 0.02 280);
+  --ring: oklch(0.75 0.2 195);
+
+  /* ---- Sidebar ---- */
+  --sidebar: oklch(0.08 0.02 280);
+  --sidebar-foreground: oklch(0.95 0.02 300);
+  --sidebar-primary: oklch(0.75 0.2 195);
+  --sidebar-primary-foreground: oklch(0.08 0.02 280);
+  --sidebar-accent: oklch(0.15 0.02 280);
+  --sidebar-accent-foreground: oklch(0.95 0.02 300);
+  --sidebar-border: oklch(0.2 0.02 280);
+  --sidebar-ring: oklch(0.75 0.2 195);
+
+  /* ---- Glassmorphism (Dark) ---- */
+  --glass-bg: oklch(0.15 0.02 280 / 0.7);
+  --glass-border: oklch(0.3 0.02 280 / 0.3);
+  --glass-shadow: 0 8px 32px 0 rgb(0 0 0 / 0.4);
+  --glass-blur: blur(20px);
+
+  /* ---- Neon Glow Intensities (Dark) ---- */
+  --glow-subtle: 0 0 25px 0;
+  --glow-medium: 0 0 40px 8px;
+  --glow-strong: 0 0 60px 15px;
+  --glow-inset: inset 0 0 30px 0;
+}
+
+/* ============================================================================
+   THEME INLINE — Maps CSS variables to Tailwind theme
+   ============================================================================ */
+
+@theme inline {
+  /* Fonts */
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Colours */
+  --color-background: var(--background);
+  --color-background-elevated: var(--background-elevated);
+  --color-background-muted: var(--background-muted);
+  --color-foreground: var(--foreground);
+  --color-foreground-muted: var(--foreground-muted);
+
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-card-border: var(--card-border);
+
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-glow: var(--primary-glow);
+  --color-primary-muted: var(--primary-muted);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-glow: var(--secondary-glow);
+  --color-secondary-muted: var(--secondary-muted);
+
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-glow: var(--accent-glow);
+  --color-accent-muted: var(--accent-muted);
+
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-glow: var(--destructive-glow);
+
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -129,39 +236,421 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Radii */
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-2xl: var(--radius-2xl);
+  --radius-full: var(--radius-full);
+
+  /* Transitions */
+  --transition-fast: var(--transition-fast);
+  --transition-base: var(--transition-base);
+  --transition-slow: var(--transition-slow);
+  --transition-spring: var(--transition-spring);
+
+  /* Shadows */
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-xl: var(--shadow-xl);
+  --shadow-2xl: var(--shadow-2xl);
+
+  /* Glassmorphism */
+  --glass-bg: var(--glass-bg);
+  --glass-border: var(--glass-border);
+  --glass-shadow: var(--glass-shadow);
+  --glass-blur: var(--glass-blur);
+
+  /* Glow */
+  --glow-subtle: var(--glow-subtle);
+  --glow-medium: var(--glow-medium);
+  --glow-strong: var(--glow-strong);
+  --glow-inset: var(--glow-inset);
 }
+
+/* ============================================================================
+   BASE LAYER
+   ============================================================================ */
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
   body {
     @apply bg-background text-foreground;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  /* Reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
+/* ============================================================================
+   UTILITIES — Glassmorphism
+   ============================================================================ */
+
 @layer utilities {
+  /* Glass Surface — base glassmorphism card */
+  .glass {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+  }
+
+  /* Glass Surface — elevated (stronger blur, subtle border) */
+  .glass-elevated {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    box-shadow:
+      var(--glass-shadow),
+      0 0 0 1px var(--glass-border);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+  }
+
+  /* Glass Surface — subtle (lighter, for overlays) */
+  .glass-subtle {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+  }
+
+  /* Glass with colored tint */
+  .glass-primary {
+    background: linear-gradient(135deg, var(--primary-muted), var(--glass-bg));
+    border: 1px solid var(--primary-glow);
+    box-shadow:
+      var(--glass-shadow),
+      var(--glow-subtle) var(--primary-glow);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+  }
+
+  .glass-secondary {
+    background: linear-gradient(
+      135deg,
+      var(--secondary-muted),
+      var(--glass-bg)
+    );
+    border: 1px solid var(--secondary-glow);
+    box-shadow:
+      var(--glass-shadow),
+      var(--glow-subtle) var(--secondary-glow);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+  }
+
+  .glass-accent {
+    background: linear-gradient(135deg, var(--accent-muted), var(--glass-bg));
+    border: 1px solid var(--accent-glow);
+    box-shadow:
+      var(--glass-shadow),
+      var(--glow-subtle) var(--accent-glow);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+  }
+
+  /* ============================================================================
+     UTILITIES — Glow Effects
+     ============================================================================ */
+
+  /* Primary glow */
+  .glow-primary {
+    box-shadow: var(--glow-medium) var(--primary-glow);
+  }
+
+  .glow-primary-subtle {
+    box-shadow: var(--glow-subtle) var(--primary-glow);
+  }
+
+  .glow-primary-strong {
+    box-shadow: var(--glow-strong) var(--primary-glow);
+  }
+
+  /* Secondary glow */
+  .glow-secondary {
+    box-shadow: var(--glow-medium) var(--secondary-glow);
+  }
+
+  .glow-secondary-subtle {
+    box-shadow: var(--glow-subtle) var(--secondary-glow);
+  }
+
+  .glow-secondary-strong {
+    box-shadow: var(--glow-strong) var(--secondary-glow);
+  }
+
+  /* Accent glow */
+  .glow-accent {
+    box-shadow: var(--glow-medium) var(--accent-glow);
+  }
+
+  .glow-accent-subtle {
+    box-shadow: var(--glow-subtle) var(--accent-glow);
+  }
+
+  .glow-accent-strong {
+    box-shadow: var(--glow-strong) var(--accent-glow);
+  }
+
+  /* Destructive glow */
+  .glow-destructive {
+    box-shadow: var(--glow-medium) var(--destructive-glow);
+  }
+
+  /* Inset glow */
+  .glow-inset-primary {
+    box-shadow: var(--glow-inset) var(--primary-glow);
+  }
+
+  .glow-inset-secondary {
+    box-shadow: var(--glow-inset) var(--secondary-glow);
+  }
+
+  /* Animated glow pulse */
+  @keyframes glow-pulse {
+    0%,
+    100% {
+      opacity: 0.6;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  .glow-pulse-primary {
+    animation: glow-pulse 2s ease-in-out infinite;
+    box-shadow: var(--glow-medium) var(--primary-glow);
+  }
+
+  .glow-pulse-secondary {
+    animation: glow-pulse 2s ease-in-out infinite;
+    box-shadow: var(--glow-medium) var(--secondary-glow);
+  }
+
+  .glow-pulse-accent {
+    animation: glow-pulse 2s ease-in-out infinite;
+    box-shadow: var(--glow-medium) var(--accent-glow);
+  }
+
+  /* Hover glow intensification */
+  .glow-hover-primary:hover {
+    box-shadow: var(--glow-strong) var(--primary-glow);
+    transition: box-shadow var(--transition-base);
+  }
+
+  .glow-hover-secondary:hover {
+    box-shadow: var(--glow-strong) var(--secondary-glow);
+    transition: box-shadow var(--transition-base);
+  }
+
+  .glow-hover-accent:hover {
+    box-shadow: var(--glow-strong) var(--accent-glow);
+    transition: box-shadow var(--transition-base);
+  }
+
+  .glow-hover-destructive:hover {
+    box-shadow: var(--glow-strong) var(--destructive-glow);
+    transition: box-shadow var(--transition-base);
+  }
+
+  /* ============================================================================
+     UTILITIES — Skeleton / Loading Animations
+     ============================================================================ */
+
+  /* Skeleton gradient shift (left-to-right shimmer) */
+  @keyframes skeleton-shimmer {
+    0% {
+      background-position: -200% 0;
+    }
+    100% {
+      background-position: 200% 0;
+    }
+  }
+
+  .skeleton-shimmer {
+    background: linear-gradient(
+      90deg,
+      var(--muted) 25%,
+      color-mix(in oklch, var(--muted-foreground) 10%, transparent) 50%,
+      var(--muted) 75%
+    );
+    background-size: 200% 100%;
+    animation: skeleton-shimmer 1.5s ease-in-out infinite;
+  }
+
+  .skeleton-shimmer-dark {
+    background: linear-gradient(
+      90deg,
+      var(--muted) 25%,
+      color-mix(in oklch, var(--muted-foreground) 15%, transparent) 50%,
+      var(--muted) 75%
+    );
+    background-size: 200% 100%;
+    animation: skeleton-shimmer 1.5s ease-in-out infinite;
+  }
+
+  /* Neon gradient shift (right-to-left color flow) */
+  @keyframes neon-gradient-shift {
+    0% {
+      background-position: 200% 50%;
+    }
+    100% {
+      background-position: -200% 50%;
+    }
+  }
+
+  .neon-gradient-primary {
+    background: linear-gradient(
+      90deg,
+      var(--primary),
+      var(--secondary),
+      var(--accent),
+      var(--primary)
+    );
+    background-size: 300% 100%;
+    animation: neon-gradient-shift 3s ease infinite;
+  }
+
+  .neon-gradient-border {
+    position: relative;
+    border-radius: var(--radius);
+  }
+
+  .neon-gradient-border::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    background: conic-gradient(
+      90deg,
+      var(--primary),
+      var(--secondary),
+      var(--accent),
+      var(--primary)
+    );
+    background-size: 300% 100%;
+    animation: neon-gradient-shift 3s ease infinite;
+    z-index: -1;
+    opacity: 0.6;
+    filter: blur(4px);
+  }
+
+  /* Loading bar — gradient shift */
+  @keyframes loading-gradient-shift {
+    0% {
+      background-position: 200% 0;
+    }
+    100% {
+      background-position: -200% 0;
+    }
+  }
+
+  .loading-gradient {
+    background: linear-gradient(
+      90deg,
+      var(--primary),
+      var(--secondary),
+      var(--accent),
+      var(--primary)
+    );
+    background-size: 300% 100%;
+    animation: loading-gradient-shift 2s ease infinite;
+  }
+
+  /* ============================================================================
+     UTILITIES — Typography Helpers
+     ============================================================================ */
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .text-pretty {
+    text-wrap: pretty;
+  }
+
+  /* Font weights via Poppins */
+  .font-light {
+    font-weight: 300;
+  }
+  .font-regular {
+    font-weight: 400;
+  }
+  .font-medium {
+    font-weight: 500;
+  }
+  .font-semibold {
+    font-weight: 600;
+  }
+  .font-bold {
+    font-weight: 700;
+  }
+  .font-extrabold {
+    font-weight: 800;
+  }
+
+  /* ============================================================================
+     UTILITIES — Card Tilt (for future use)
+     ============================================================================ */
+
+  .card-tilt {
+    transform-style: preserve-3d;
+    transition: transform var(--transition-spring);
+  }
+
+  .card-tilt:hover {
+    transform: perspective(1000px) rotateX(2deg) rotateY(-2deg) scale(1.02);
+  }
+
+  /* ============================================================================
+     UTILITIES — Legacy (kept for compatibility)
+     ============================================================================ */
+
   .logBox {
-    box-shadow: 0 00px 30 10 rgba(142, 21, 134, 0.2);
+    box-shadow: 0 0 30px 10px rgba(142, 21, 134, 0.2);
   }
 
   .signBox {
-    box-shadow: 0 00px 30 10 rgba(128, 142, 21, 0.2);
+    box-shadow: 0 0 30px 10px rgba(128, 142, 21, 0.2);
   }
 
   .cronBox {
-    box-shadow: 0 00px 30 10 rgba(166, 187, 7, 0.2);
+    box-shadow: 0 0 30px 10px rgba(166, 187, 7, 0.2);
   }
 
   .logButtonBox:hover {
-    box-shadow: 0 0 20 0 oklch(83.718% 0.16745 148.504);
+    box-shadow: 0 0 20px 0 oklch(83.718% 0.16745 148.504);
   }
 
   .hoverButtonBox:hover {
-    box-shadow: 0 0 20 0 #0958a2;
+    box-shadow: 0 0 20px 0 #0958a2;
   }
+
   .buttonBox {
-    box-shadow: 0 0 20 0 #0958a2;
+    box-shadow: 0 0 20px 0 #0958a2;
   }
 
   .scheduleGradient {
@@ -190,7 +679,6 @@
   }
 
   .logButtonGradient:hover {
-    /* background-image: linear-gradient(45deg, var(--primary), #44e754); */
     --start: var(--button1);
     --end: #44e754;
     background-image: linear-gradient(45deg, var(--start), var(--end));
@@ -209,7 +697,6 @@
   }
 
   .signButtonGradient:hover {
-    /* background-image: linear-gradient(45deg, var(--primary), #44e754); */
     --start: var(--button1);
     --end: #44e754;
     background-image: linear-gradient(45deg, var(--start), var(--end));

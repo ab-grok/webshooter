@@ -66,7 +66,7 @@ function InputGroupAddon({
       role="group"
       data-slot="input-group-addon"
       data-align={align}
-      className={cn(inputGroupAddonVariants({ align }), className)}
+      className={cn(inputGroupAddonVariants({ align }), className, "cursor-pointer")}
       onClick={(e) => {
         if ((e.target as HTMLElement).closest('button')) {
           return

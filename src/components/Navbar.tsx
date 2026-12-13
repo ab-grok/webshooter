@@ -173,7 +173,7 @@ function Navbar({
       animate={{ opacity: 1, y: 0 }}
       layout
       ref={navbarRef}
-      className="border-border/50 from-background to-background2 sticky top-0 z-50 border-x border-b bg-linear-180 backdrop-blur-md"
+      className="border-border/50 from-background to-background2 sticky top-0 z-50 border-x border-b bg-linear-180 glass"
     >
       <AnimatePresence>
         {modalState && (
@@ -186,7 +186,7 @@ function Navbar({
             layout
             className={cn(
               //backdrop-blur does not work here, why so, Is it something to do with the absolute positioning -- trace the root of the commponent for certainty?
-              "backdrop-blur-4xl absolute top-20 left-1/2 z-50 -translate-x-1/2 rounded-4xl",
+              "glass-elevated absolute top-20 left-1/2 z-50 -translate-x-1/2 rounded-4xl",
               modalState == "L"
                 ? "lg:left-300"
                 : modalState == "S"
@@ -279,12 +279,12 @@ function Navbar({
 
           {(dbUnviewedCurrAndBefore || 0) > 0 && (
             <Button
-              variant="outline"
+              variant="glass-primary"
               size="sm"
               onClick={() =>
                 onDownloadUnviewedBeforeCurr({ unique: Date.now() })
               }
-              className="border-primary/50 text-primary hover:bg-primary/10 gap-2 bg-transparent"
+              className="gap-2"
             >
               <Download className="h-4 w-4" />
               <span>
@@ -308,17 +308,18 @@ function Navbar({
                   console.log("Log in clicked; modalState: ", modalState);
                   setModalState((m) => (m != "L" ? "L" : ""));
                 }}
-                variant="ghost"
+                variant="glass"
                 size="sm"
-                className="cursor-pointer gap-2 active:scale-x-105"
+                className="gap-2"
               >
                 <LogIn className="h-4 w-4" />
                 <span>Log in</span>
               </Button>
               <Button
                 onClick={() => setModalState((m) => (m != "S" ? "S" : ""))}
+                variant="neon-accent"
                 size="sm"
-                className="hover:bg-button1 cursor-pointer gap-2 active:scale-x-105"
+                className="gap-2"
               >
                 <UserPlus className="h-4 w-4" />
                 <span>Sign up</span>
@@ -353,7 +354,7 @@ function Navbar({
           </SheetTrigger>
           <SheetContent
             side="right"
-            className="border-border/50 bg-card/95 w-[280px] backdrop-blur-md"
+            className="border-border/50 bg-card/95 w-[280px] glass-elevated"
           >
             <SheetHeader>
               <SheetTitle className="flex items-center gap-2">

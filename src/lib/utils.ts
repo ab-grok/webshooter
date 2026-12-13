@@ -51,9 +51,12 @@ export function safeCron(cron: string) {
         throw new Error(`Invalid cron field: ${cF} `);
 
       //Multi levels cause lists `,` can contain `/-`;
-      const cFLevel1 = cF.split(/[,/-]/); //handles riange `-`, and step `/`, but cF mmay be list.
+      // Edge cases where range and step can exist in the same field as a list, I reckon I would need to first split the lists
+      // const cFLevel1 = cF.split(/[,/-]/); //Commented out to satisfy edge cases
+
+      const cFLevel1 = cF.split(/[,]/); //splits list as the Top level differentiator where range,step may be present.
       const cFLevel2 = cFLevel1.flatMap((cF) => cF.split(/[/-]/)); //handles range, step in list.
-      const cFDigits = cFLevel2.filter((f) => f != "*" && f != ""); //removes *
+      const cFDigits = cFLevel2.filter((f) => f != "*" && !!f); //removes *
 
       return cFDigits.every((f) => timeRange(Number(f), unit, startingVal));
     }
@@ -69,7 +72,9 @@ export function safeCron(cron: string) {
       validateCronField(c, units[i], i == 2 || i == 4, startingValues[i]),
     );
     if ((cronFields[2] == "?") == (cronFields[4] == "?"))
-      throw new Error("Exactly one of day-of-month or day-of-week must be '?'.");
+      throw new Error(
+        "Exactly one of day-of-month or day-of-week must be '?'.",
+      );
 
     return cron.trim();
   } catch (e) {

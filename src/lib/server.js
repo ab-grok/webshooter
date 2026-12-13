@@ -1662,8 +1662,10 @@ export async function getSession({ token, expires }) {
       return {};
     }
 
+    //Included deletionAttempt to userData, will use this as a delete Account indicator in Accounts
     const [userData] =
-      await db`select u.username as user, u.uuid as uid, u.tier, u.created as joined, expires from private.sessions s inner join private.users u on s.uuid = u.uuid where s."sessionId" = ${token}`;
+      await db`select u.username as user, u.uuid as uid, u.tier, u.created as joined, u."deletionAttempt" 
+      expires from private.sessions s inner join private.users u on s.uuid = u.uuid where s."sessionId" = ${token}`;
 
     if (!userData) throw { error: "Unknown user" };
 
