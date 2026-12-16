@@ -1,7 +1,22 @@
+/**
+ * Changes:
+ * - Created `Notepad.tsx` slide-over drawer consuming `useQueryNotes()` and `useMutateNotes()`.
+ * - Replaced custom contentEditable internals with Tiptap while retaining supported note formatting.
+ * - Preserved autosave, explicit save/retry, close/unmount flush, and added persisted savedAt display.
+ * - Phase 9.3: Replaced glass-elevated with surface-sheet for SheetContent
+ * - Phase 9.3: Updated editor wrapper to use surface-card
+ * - Phase 9.3: Updated toolbar to use surface-card with border
+ * - Phase 9.3: Updated buttons to use surface-card-hover for proper hover contrast
+ * - Phase 9.3: Removed glassmorphism utilities
+ */
+
 // Overview of changes:
 // - Created `Notepad.tsx` slide-over drawer consuming `useQueryNotes()` and `useMutateNotes()`.
 // - Replaced custom contentEditable internals with Tiptap while retaining supported note formatting.
 // - Preserved autosave, explicit save/retry, close/unmount flush, and added persisted savedAt display.
+// - Phase 9.3: Replaced glassmorphism with surface system (surface-sheet, surface-card)
+// - Phase 9.3: Updated hover states for proper text/background contrast
+
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -213,12 +228,17 @@ function RichTextEditor({
   ];
 
   return (
-    <div className="border-border/60 bg-background/60 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border">
+    <div
+      // What: Use surface-card for editor wrapper
+      // Why: Distinct surface for input areas; replaces glassmorphism
+      className="border-border surface-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg"
+    >
       {/* Formatting toolbar: mousedown prevents stealing focus from active text selection */}
       <div
         role="toolbar"
         aria-label="Text formatting"
-        className="border-border/50 bg-muted/30 flex flex-wrap items-center gap-1 border-b p-1.5"
+        // What: Use surface-card for toolbar (slightly elevated from editor)
+        className="border-border/50 surface-card flex flex-wrap items-center gap-1 border-b p-1.5"
       >
         {toolbarItems.map((item) => (
           <Button
@@ -232,7 +252,7 @@ function RichTextEditor({
             title={item.label}
             aria-label={item.label}
             aria-pressed={item.active}
-            className="h-7 w-7"
+            className="h-7 w-7 surface-card-hover"
           >
             {item.icon}
           </Button>
@@ -460,11 +480,11 @@ function NotepadBody({
 
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="sm"
           onClick={flushSave}
           disabled={!hasPendingWrite || notesMutating || notesLoading}
-          className="h-7 gap-1.5 px-2 text-xs"
+          className="h-7 gap-1.5 px-2 text-xs surface-card-hover"
         >
           <Save className="h-3.5 w-3.5" />
           Save
@@ -474,7 +494,7 @@ function NotepadBody({
       {/* Error indicator with retry */}
       {activeError && (
         <div className="px-4 pt-2">
-          <Alert variant="destructive" className="py-2">
+          <Alert variant="destructive" className="py-2 surface-card border-destructive/50">
             <AlertCircle className="h-4 w-4" />
             <AlertDescription className="flex items-center justify-between gap-2 text-xs">
               <span>
@@ -485,7 +505,7 @@ function NotepadBody({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-6 shrink-0 gap-1 px-2 text-xs"
+                className="h-6 shrink-0 gap-1 px-2 text-xs surface-card-hover"
                 onClick={() => {
                   if (notesError) {
                     void notesRefetch();
@@ -520,7 +540,7 @@ function NotepadBody({
               placeholder="Note title..."
               aria-label="Note title"
               disabled={Boolean(notesError)}
-              className="bg-background/60 font-medium"
+              className="surface-input font-medium"
             />
             <RichTextEditor
               key={hydrationVersion}
@@ -570,7 +590,10 @@ function Notepad({ open, onOpenChange, userData }: NotepadProps) {
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
         side="left"
-        className="border-border/50 bg-card/95 flex w-full flex-col gap-0 p-0 glass-elevated sm:max-w-lg"
+        // What: Use surface-sheet for SheetContent (middle elevation)
+        // Why: Distinct from Navbar (surface-base) and modals (surface-popover)
+        // Reasoning: Phase 9.3 - surface hierarchy: base < sheet < popover < overlay
+        className="border-border surface-sheet flex w-full flex-col gap-0 p-0 sm:max-w-lg"
       >
         <SheetHeader className="border-border/50 border-b p-4">
           <SheetTitle className="flex items-center gap-2">

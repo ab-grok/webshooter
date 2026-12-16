@@ -63,11 +63,9 @@ surfaces:
 
     preferences:
 
-        - glassmorphism
         - layered_depth
-        - glow_effects
-        - soft_blur
-        - visual_separation
+        - card_glow_effects
+        - card_gradients
 
 loading_states:
 

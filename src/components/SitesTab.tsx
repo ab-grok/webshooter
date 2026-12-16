@@ -1,3 +1,13 @@
+/**
+ * Changes:
+ * - Replaced glassmorphism utilities (glass-subtle, glass-elevated) with new surface/gradient system from globals.css
+ * - Updated DropdownMenuContent to use surface-sheet for distinct background from Navbar
+ * - Updated Button trigger to use surface-card-hover for proper hover state with text color change
+ * - Added card-gradient-hover to DropdownMenuItem for consistent hover feedback
+ * - Added getScheduleText helper with proper error handling for cronToText
+ * - ActiveBadge now uses CSS variables for theming consistency
+ */
+
 // components/SitesTab.tsx
 "use client";
 
@@ -75,9 +85,12 @@ function SitesTab({
     console.log("In SitesTab, useEffect() ran!", { selectedSite });
   }, []);
 
-  function getScheduleText(cron: string) {
+  // What: Convert cron expression to human-readable text with error handling
+  // Why: cronToText can return an object with error property; we need string for display
+  // Edge Case: Invalid cron expressions from server return { error: "Invalid Cron" }
+  function getScheduleText(cron: string): string {
     const text = cronToText(cron);
-    return typeof text == "string" ? text : text.error;
+    return typeof text === "string" ? text : text.error;
   }
 
   return (
@@ -85,7 +98,10 @@ function SitesTab({
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
-          className="border-border/50 bg-card/50 hover:bg-card hover:text-text1 text-text1 glass-subtle min-w-[180px] justify-between gap-2"
+          // What: Use surface-card-hover for proper hover with text color change
+          // Why: Replaces glass-subtle; ensures background + text both change on hover for contrast
+          // Reasoning: Previous glass-subtle only changed bg opacity, text stayed same causing readability issues
+          className="border-border/50 surface-card-hover min-w-[180px] justify-between gap-2"
         >
           <div className="flex items-center gap-2">
             <Globe className="text-primary h-4 w-4" />
@@ -122,7 +138,10 @@ function SitesTab({
 
       <DropdownMenuContent
         align="start"
-        className="border-border/50 text-text1 bg-card/95 glass-elevated w-55"
+        // What: Use surface-sheet for distinct background from Navbar (which uses surface-base)
+        // Why: Phase 9.3 requirement - each element kind has different background from surroundings
+        // Reasoning: Navbar uses surface-base, Sheet uses surface-sheet (slightly elevated), Popover uses surface-popover (highest)
+        className="border-border text-text1 surface-sheet w-55"
       >
         <AnimatePresence>
           {sitesData?.map((site, index) => {
@@ -144,9 +163,12 @@ function SitesTab({
                 className="flex items-center gap-1"
               >
                 <DropdownMenuItem
+                  // What: Use card-gradient-hover for hover state with gradient + text color change
+                  // Why: Replaces bg-primary/10; provides gradient background + border + glow on hover
+                  // Reasoning: Previous only changed bg opacity; now full surface elevation with contrast
                   className={`flex flex-1 cursor-pointer items-center justify-between gap-2 ${
-                    isSelected ? "bg-primary/10" : ""
-                  }`}
+                    isSelected ? "bg-primary-subtle/50" : ""
+                  } card-gradient-hover`}
                   onClick={() => {
                     !isSelected && onSelectSite(site);
                     setIsOpen(false);

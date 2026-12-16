@@ -4,7 +4,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ============================================================================
-   DESIGN TOKENS — Theme Variables (Light/Dark)
+   DESIGN TOKENS — Neon Cyberpunk Theme (Light/Dark)
    Source of truth for colours, typography, spacing, radii
    ============================================================================ */
 
@@ -36,147 +36,249 @@
 }
 
 .light {
-  /* ---- Base Colours ---- */
-  --background: oklch(0.98 0.005 330);
-  --background-elevated: oklch(1 0 0);
-  --background-muted: oklch(0.95 0.01 330);
-  --foreground: oklch(0.15 0.03 300);
-  --foreground-muted: oklch(0.45 0.03 300);
+  /* ---- Base Colours (Light - desaturated cyberpunk) ---- */
+  --background: oklch(0.96 0.008 260);
+  --background-elevated: oklch(0.99 0.005 260);
+  --background-muted: oklch(0.92 0.012 260);
+  --foreground: oklch(0.18 0.025 260);
+  --foreground-muted: oklch(0.45 0.02 260);
 
-  /* ---- Card ---- */
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.15 0.03 300);
-  --card-border: oklch(0.88 0.01 300);
+  /* ---- Surface Hierarchy ---- */
+  --surface-base: oklch(1 0 0);
+  --surface-card: oklch(0.98 0.006 260);
+  --surface-popover: oklch(0.99 0.004 260);
+  --surface-sheet: oklch(0.97 0.008 260);
+  --surface-overlay: oklch(0.95 0.01 260);
+  --surface-input: oklch(0.93 0.01 260);
 
-  /* ---- Popover ---- */
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.15 0.03 300);
+  /* ---- Borders ---- */
+  --border: oklch(0.88 0.01 260);
+  --border-strong: oklch(0.82 0.015 260);
+  --border-subtle: oklch(0.92 0.008 260);
 
-  /* ---- Primary (Neon Cyan) ---- */
-  --primary: oklch(0.72 0.18 195); /* neon cyan */
-  --primary-foreground: oklch(0.1 0.02 300);
-  --primary-glow: oklch(0.72 0.18 195 / 0.4);
-  --primary-muted: oklch(0.9 0.05 195);
+  /* ---- Primary (Electric Cyan) ---- */
+  --primary: oklch(0.68 0.22 200);
+  --primary-foreground: oklch(0.98 0.005 200);
+  --primary-muted: oklch(0.92 0.06 200);
+  --primary-subtle: oklch(0.96 0.03 200);
+  --primary-glow: oklch(0.68 0.22 200 / 0.35);
 
-  /* ---- Secondary (Neon Violet) ---- */
-  --secondary: oklch(0.68 0.16 280); /* neon violet */
-  --secondary-foreground: oklch(0.98 0.01 300);
-  --secondary-glow: oklch(0.68 0.16 280 / 0.4);
-  --secondary-muted: oklch(0.92 0.04 280);
+  /* ---- Secondary (Electric Violet) ---- */
+  --secondary: oklch(0.62 0.2 285);
+  --secondary-foreground: oklch(0.98 0.005 285);
+  --secondary-muted: oklch(0.91 0.055 285);
+  --secondary-subtle: oklch(0.95 0.025 285);
+  --secondary-glow: oklch(0.62 0.2 285 / 0.35);
 
-  /* ---- Accent (Neon Magenta) ---- */
-  --accent: oklch(0.65 0.22 330); /* neon magenta */
-  --accent-foreground: oklch(0.98 0.01 300);
-  --accent-glow: oklch(0.65 0.22 330 / 0.4);
-  --accent-muted: oklch(0.93 0.05 330);
+  /* ---- Accent (Hot Magenta) ---- */
+  --accent: oklch(0.65 0.24 335);
+  --accent-foreground: oklch(0.98 0.005 335);
+  --accent-muted: oklch(0.92 0.06 335);
+  --accent-subtle: oklch(0.95 0.03 335);
+  --accent-glow: oklch(0.65 0.24 335 / 0.35);
 
-  /* ---- Destructive ---- */
-  --destructive: oklch(0.58 0.22 25);
-  --destructive-foreground: oklch(0.98 0.01 300);
-  --destructive-glow: oklch(0.58 0.22 25 / 0.4);
+  /* ---- Destructive (Alert Red) ---- */
+  --destructive: oklch(0.58 0.24 25);
+  --destructive-foreground: oklch(0.98 0.005 25);
+  --destructive-muted: oklch(0.92 0.05 25);
+  --destructive-subtle: oklch(0.95 0.025 25);
+  --destructive-glow: oklch(0.58 0.24 25 / 0.35);
+
+  /* ---- Success (Neon Green) ---- */
+  --success: oklch(0.7 0.2 145);
+  --success-foreground: oklch(0.98 0.005 145);
+  --success-muted: oklch(0.9 0.05 145);
+  --success-glow: oklch(0.7 0.2 145 / 0.35);
+
+  /* ---- Warning (Amber) ---- */
+  --warning: oklch(0.78 0.18 85);
+  --warning-foreground: oklch(0.15 0.02 85);
+  --warning-muted: oklch(0.93 0.05 85);
+  --warning-glow: oklch(0.78 0.18 85 / 0.35);
 
   /* ---- Muted ---- */
-  --muted: oklch(0.94 0.01 300);
-  --muted-foreground: oklch(0.5 0.02 300);
+  --muted: oklch(0.9 0.01 260);
+  --muted-foreground: oklch(0.45 0.02 260);
 
-  /* ---- Border / Input / Ring ---- */
-  --border: oklch(0.88 0.01 300);
-  --input: oklch(0.92 0.01 300);
-  --ring: oklch(0.72 0.18 195);
+  /* ---- Input / Ring ---- */
+  --input: oklch(0.93 0.01 260);
+  --ring: oklch(0.68 0.22 200);
 
-  /* ---- Sidebar ---- */
-  --sidebar: oklch(0.98 0.005 330);
-  --sidebar-foreground: oklch(0.15 0.03 300);
-  --sidebar-primary: oklch(0.72 0.18 195);
-  --sidebar-primary-foreground: oklch(0.1 0.02 300);
-  --sidebar-accent: oklch(0.94 0.01 300);
-  --sidebar-accent-foreground: oklch(0.15 0.03 300);
-  --sidebar-border: oklch(0.88 0.01 300);
-  --sidebar-ring: oklch(0.72 0.18 195);
+  /* ---- Gradients ---- */
+  --gradient-primary: linear-gradient(135deg, var(--primary), var(--secondary));
+  --gradient-secondary: linear-gradient(
+    135deg,
+    var(--secondary),
+    var(--accent)
+  );
+  --gradient-accent: linear-gradient(135deg, var(--secondary), var(--accent));
+  --gradient-surface: linear-gradient(
+    145deg,
+    var(--surface-card),
+    var(--surface-base)
+  );
+  --gradient-surface-hover: linear-gradient(
+    145deg,
+    var(--primary-subtle),
+    var(--secondary-subtle)
+  );
+  --gradient-hero: linear-gradient(
+    135deg,
+    var(--primary) 0%,
+    var(--secondary) 50%,
+    var(--accent) 100%
+  );
+  --gradient-border: conic-gradient(
+    from 0deg,
+    var(--primary),
+    var(--secondary),
+    var(--accent),
+    var(--primary)
+  );
+  /* Hover gradient variables - defined for both light and dark modes */
+  --gradient-primary-reverse: linear-gradient(
+    135deg,
+    var(--primary-subtle),
+    var(--primary)
+  );
+  --gradient-accent-reverse: linear-gradient(
+    135deg,
+    var(--accent-subtle),
+    var(--accent)
+  );
+  --gradient-surface-lift: linear-gradient(
+    145deg,
+    var(--surface-card),
+    var(--primary-subtle),
+    var(--secondary-subtle)
+  );
 
-  /* ---- Glassmorphism ---- */
-  --glass-bg: oklch(1 0 0 / 0.7);
-  --glass-border: oklch(1 0 0 / 0.2);
-  --glass-shadow: 0 8px 32px 0 rgb(0 0 0 / 0.08);
-  --glass-blur: blur(20px);
-
-  /* ---- Neon Glow Intensities ---- */
-  --glow-subtle: 0 0 20px 0;
-  --glow-medium: 0 0 30px 5px;
-  --glow-strong: 0 0 50px 10px;
-  --glow-inset: inset 0 0 20px 0;
+  /* ---- Glow Intensities (Reduced) ---- */
+  --glow-subtle: 0 0 12px 0;
+  --glow-medium: 0 0 20px 3px;
+  --glow-strong: 0 0 32px 6px;
+  --glow-inset: inset 0 0 12px 0;
 }
 
 .dark {
-  /* ---- Base Colours ---- */
-  --background: oklch(0.08 0.02 280);
-  --background-elevated: oklch(0.12 0.02 280);
-  --background-muted: oklch(0.1 0.02 280);
-  --foreground: oklch(0.95 0.02 300);
-  --foreground-muted: oklch(0.65 0.02 300);
+  /* ---- Base Colours (Neon Cyberpunk Dark) ---- */
+  --background: oklch(0.055 0.018 265);
+  --background-elevated: oklch(0.085 0.018 265);
+  --background-muted: oklch(0.07 0.015 265);
+  --foreground: oklch(0.96 0.01 260);
+  --foreground-muted: oklch(0.65 0.015 260);
 
-  /* ---- Card ---- */
-  --card: oklch(0.12 0.02 280);
-  --card-foreground: oklch(0.95 0.02 300);
-  --card-border: oklch(0.2 0.02 280);
+  /* ---- Surface Hierarchy (Distinct per element type) ---- */
+  --surface-base: oklch(0.07 0.018 265);
+  --surface-card: oklch(0.095 0.02 270);
+  --surface-popover: oklch(0.1 0.018 265);
+  --surface-sheet: oklch(0.08 0.02 260);
+  --surface-overlay: oklch(0.065 0.015 270);
+  --surface-input: oklch(0.11 0.02 265);
 
-  /* ---- Popover ---- */
-  --popover: oklch(0.1 0.02 280);
-  --popover-foreground: oklch(0.95 0.02 300);
+  /* ---- Borders ---- */
+  --border: oklch(0.18 0.02 265);
+  --border-strong: oklch(0.24 0.025 265);
+  --border-subtle: oklch(0.14 0.015 265);
 
-  /* ---- Primary (Neon Cyan) ---- */
-  --primary: oklch(0.75 0.2 195); /* brighter in dark */
-  --primary-foreground: oklch(0.08 0.02 280);
-  --primary-glow: oklch(0.75 0.2 195 / 0.5);
-  --primary-muted: oklch(0.18 0.06 195);
+  /* ---- Primary (Electric Cyan) ---- */
+  --primary: oklch(0.72 0.25 200);
+  --primary-foreground: oklch(0.04 0.01 200);
+  --primary-muted: oklch(0.15 0.08 200);
+  --primary-subtle: oklch(67.428% 0.03588 231.593);
+  --primary-glow: oklch(0.72 0.25 200 / 0.4);
 
-  /* ---- Secondary (Neon Violet) ---- */
-  --secondary: oklch(0.7 0.18 280);
-  --secondary-foreground: oklch(0.08 0.02 280);
-  --secondary-glow: oklch(0.7 0.18 280 / 0.5);
-  --secondary-muted: oklch(0.18 0.06 280);
+  /* ---- Secondary (Electric Violet) ---- */
+  /*  Change to electric Blue */
+  --secondary: oklch(0.68 0.22 285);
+  --secondary-foreground: oklch(0.04 0.01 285);
+  --secondary-muted: oklch(0.14 0.07 285);
+  --secondary-subtle: oklch(0.09 0.045 285);
+  --secondary-glow: oklch(0.68 0.22 285 / 0.4);
 
-  /* ---- Accent (Neon Magenta) ---- */
-  --accent: oklch(0.7 0.24 330);
-  --accent-foreground: oklch(0.08 0.02 280);
-  --accent-glow: oklch(0.7 0.24 330 / 0.5);
-  --accent-muted: oklch(0.18 0.07 330);
+  /* ---- Accent (Hot Magenta) ---- */
+  --accent: oklch(57.187% 0.24661 292.798);
+  --accent-foreground: oklch(0.04 0.01 335);
+  --accent-muted: oklch(0.15 0.08 345);
+  --accent-subtle: oklch(0.1 0.05 335);
+  --accent-glow: oklch(0.7 0.26 335 / 0.4);
 
-  /* ---- Destructive ---- */
-  --destructive: oklch(0.6 0.24 25);
-  --destructive-foreground: oklch(0.98 0.01 300);
-  --destructive-glow: oklch(0.6 0.24 25 / 0.5);
+  /* ---- Destructive (Alert Red) ---- */
+  --destructive: oklch(0.62 0.25 25);
+  --destructive-foreground: oklch(0.98 0.005 25);
+  --destructive-muted: oklch(0.15 0.07 25);
+  --destructive-subtle: oklch(0.1 0.04 25);
+  --destructive-glow: oklch(0.62 0.25 25 / 0.4);
+
+  /* ---- Success (Neon Green) ---- */
+  --success: oklch(0.72 0.22 145);
+  --success-foreground: oklch(0.04 0.01 145);
+  --success-muted: oklch(0.13 0.065 145);
+  --success-glow: oklch(0.72 0.22 145 / 0.4);
+
+  /* ---- Warning (Amber) ---- */
+  --warning: oklch(0.8 0.19 85);
+  --warning-foreground: oklch(0.06 0.02 85);
+  --warning-muted: oklch(0.16 0.06 85);
+  --warning-glow: oklch(0.8 0.19 85 / 0.4);
 
   /* ---- Muted ---- */
-  --muted: oklch(0.15 0.02 280);
-  --muted-foreground: oklch(0.6 0.02 300);
+  --muted: oklch(0.12 0.015 265);
+  --muted-foreground: oklch(0.55 0.015 260);
 
-  /* ---- Border / Input / Ring ---- */
-  --border: oklch(0.2 0.02 280);
-  --input: oklch(0.18 0.02 280);
-  --ring: oklch(0.75 0.2 195);
+  /* ---- Input / Ring ---- */
+  --input: oklch(0.11 0.02 265);
+  --ring: oklch(0.72 0.25 200);
 
-  /* ---- Sidebar ---- */
-  --sidebar: oklch(0.08 0.02 280);
-  --sidebar-foreground: oklch(0.95 0.02 300);
-  --sidebar-primary: oklch(0.75 0.2 195);
-  --sidebar-primary-foreground: oklch(0.08 0.02 280);
-  --sidebar-accent: oklch(0.15 0.02 280);
-  --sidebar-accent-foreground: oklch(0.95 0.02 300);
-  --sidebar-border: oklch(0.2 0.02 280);
-  --sidebar-ring: oklch(0.75 0.2 195);
+  /* ---- Gradients ---- */
+  --gradient-primary: linear-gradient(135deg, var(--primary), var(--secondary));
+  --gradient-accent: linear-gradient(135deg, var(--secondary), var(--accent));
+  --gradient-surface: linear-gradient(
+    145deg,
+    var(--surface-card),
+    var(--surface-base)
+  );
+  --gradient-surface-hover: linear-gradient(
+    145deg,
+    var(--primary-subtle),
+    var(--secondary-subtle)
+  );
+  --gradient-hero: linear-gradient(
+    135deg,
+    var(--primary) 0%,
+    var(--secondary) 50%,
+    var(--accent) 100%
+  );
+  --gradient-border: conic-gradient(
+    from 0deg,
+    var(--primary),
+    var(--secondary),
+    var(--accent),
+    var(--primary)
+  );
+  /* Hover gradient variables - defined for both light and dark modes */
+  --gradient-primary-reverse: linear-gradient(
+    135deg,
+    var(--primary-subtle),
+    var(--primary)
+  );
+  --gradient-accent-reverse: linear-gradient(
+    135deg,
+    var(--accent-subtle),
+    var(--accent)
+  );
+  --gradient-surface-lift: linear-gradient(
+    145deg,
+    var(--surface-card),
+    var(--primary-subtle),
+    var(--secondary-subtle)
+  );
 
-  /* ---- Glassmorphism (Dark) ---- */
-  --glass-bg: oklch(0.15 0.02 280 / 0.7);
-  --glass-border: oklch(0.3 0.02 280 / 0.3);
-  --glass-shadow: 0 8px 32px 0 rgb(0 0 0 / 0.4);
-  --glass-blur: blur(20px);
-
-  /* ---- Neon Glow Intensities (Dark) ---- */
-  --glow-subtle: 0 0 25px 0;
-  --glow-medium: 0 0 40px 8px;
-  --glow-strong: 0 0 60px 15px;
-  --glow-inset: inset 0 0 30px 0;
+  /* ---- Glow Intensities (Reduced) ---- */
+  --glow-subtle: 0 0 14px 0;
+  --glow-medium: 0 0 24px 4px;
+  --glow-strong: 0 0 38px 8px;
+  --glow-inset: inset 0 0 14px 0;
 }
 
 /* ============================================================================
@@ -186,56 +288,75 @@
 @theme inline {
   /* Fonts */
   --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-mono: "Geist-mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* Colours */
+  /* Colours - Base */
   --color-background: var(--background);
   --color-background-elevated: var(--background-elevated);
   --color-background-muted: var(--background-muted);
   --color-foreground: var(--foreground);
   --color-foreground-muted: var(--foreground-muted);
 
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-card-border: var(--card-border);
+  /* Colours - Surface Hierarchy */
+  --color-surface-base: var(--surface-base);
+  --color-surface-card: var(--surface-card);
+  --color-surface-popover: var(--surface-popover);
+  --color-surface-sheet: var(--surface-sheet);
+  --color-surface-overlay: var(--surface-overlay);
+  --color-surface-input: var(--surface-input);
 
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
+  /* Colours - Borders */
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-border-subtle: var(--border-subtle);
 
+  /* Colours - Primary */
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-primary-glow: var(--primary-glow);
   --color-primary-muted: var(--primary-muted);
+  --color-primary-subtle: var(--primary-subtle);
+  --color-primary-glow: var(--primary-glow);
 
+  /* Colours - Secondary */
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary-glow: var(--secondary-glow);
   --color-secondary-muted: var(--secondary-muted);
+  --color-secondary-subtle: var(--secondary-subtle);
+  --color-secondary-glow: var(--secondary-glow);
 
+  /* Colours - Accent */
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-accent-glow: var(--accent-glow);
   --color-accent-muted: var(--accent-muted);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-accent-glow: var(--accent-glow);
 
+  /* Colours - Destructive */
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-muted: var(--destructive-muted);
+  --color-destructive-subtle: var(--destructive-subtle);
   --color-destructive-glow: var(--destructive-glow);
 
+  /* Colours - Success */
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-muted: var(--success-muted);
+  --color-success-glow: var(--success-glow);
+
+  /* Colours - Warning */
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-muted: var(--warning-muted);
+  --color-warning-glow: var(--warning-glow);
+
+  /* Colours - Muted */
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
 
-  --color-border: var(--border);
+  /* Colours - Input / Ring */
   --color-input: var(--input);
   --color-ring: var(--ring);
-
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
 
   /* Radii */
   --radius-sm: var(--radius-sm);
@@ -245,12 +366,6 @@
   --radius-2xl: var(--radius-2xl);
   --radius-full: var(--radius-full);
 
-  /* Transitions */
-  --transition-fast: var(--transition-fast);
-  --transition-base: var(--transition-base);
-  --transition-slow: var(--transition-slow);
-  --transition-spring: var(--transition-spring);
-
   /* Shadows */
   --shadow-xs: var(--shadow-xs);
   --shadow-sm: var(--shadow-sm);
@@ -259,11 +374,20 @@
   --shadow-xl: var(--shadow-xl);
   --shadow-2xl: var(--shadow-2xl);
 
-  /* Glassmorphism */
-  --glass-bg: var(--glass-bg);
-  --glass-border: var(--glass-border);
-  --glass-shadow: var(--glass-shadow);
-  --glass-blur: var(--glass-blur);
+  /* TW will not generate classes for these on default -- must be done in @layer utilities */
+  /* Gradients */
+  --gradient-primary: var(--gradient-primary);
+  --gradient-accent: var(--gradient-accent);
+  --gradient-surface: var(--gradient-surface);
+  --gradient-surface-hover: var(--gradient-surface-hover);
+  --gradient-hero: var(--gradient-hero);
+  --gradient-border: var(--gradient-border);
+
+  /* Transitions */
+  --transition-fast: var(--transition-fast);
+  --transition-base: var(--transition-base);
+  --transition-slow: var(--transition-slow);
+  --transition-spring: var(--transition-spring);
 
   /* Glow */
   --glow-subtle: var(--glow-subtle);
@@ -305,78 +429,287 @@
 }
 
 /* ============================================================================
-   UTILITIES — Glassmorphism
+   UTILITIES — Surface & Gradient System (Replaces Glassmorphism)
    ============================================================================ */
 
 @layer utilities {
-  /* Glass Surface — base glassmorphism card */
-  .glass {
-    background: var(--glass-bg);
-    border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-shadow);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-  }
+  /* ============================================================================
+     PRIMARY GRADIENT — Base class with :hover pseudo-class
+     ============================================================================ */
 
-  /* Glass Surface — elevated (stronger blur, subtle border) */
-  .glass-elevated {
-    background: var(--glass-bg);
-    border: 1px solid var(--glass-border);
-    box-shadow:
-      var(--glass-shadow),
-      0 0 0 1px var(--glass-border);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
+  /* Primary gradient - base state */
+  .bg-gradient-primary {
+    background: var(--gradient-primary);
   }
-
-  /* Glass Surface — subtle (lighter, for overlays) */
-  .glass-subtle {
-    background: var(--glass-bg);
-    border: 1px solid var(--glass-border);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-  }
-
-  /* Glass with colored tint */
-  .glass-primary {
-    background: linear-gradient(135deg, var(--primary-muted), var(--glass-bg));
-    border: 1px solid var(--primary-glow);
-    box-shadow:
-      var(--glass-shadow),
-      var(--glow-subtle) var(--primary-glow);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-  }
-
-  .glass-secondary {
-    background: linear-gradient(
-      135deg,
-      var(--secondary-muted),
-      var(--glass-bg)
-    );
-    border: 1px solid var(--secondary-glow);
-    box-shadow:
-      var(--glass-shadow),
-      var(--glow-subtle) var(--secondary-glow);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-  }
-
-  .glass-accent {
-    background: linear-gradient(135deg, var(--accent-muted), var(--glass-bg));
-    border: 1px solid var(--accent-glow);
-    box-shadow:
-      var(--glass-shadow),
-      var(--glow-subtle) var(--accent-glow);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
+  /* Hover state - reverse gradient with dark end */
+  .bg-gradient-primary:hover {
+    background: var(--gradient-primary-reverse);
+    @apply ring-2;
   }
 
   /* ============================================================================
-     UTILITIES — Glow Effects
+     SECONDARY GRADIENT — Used for buttons
      ============================================================================ */
 
-  /* Primary glow */
+  /* Secondary gradient - base state */
+  .bg-gradient-secondary {
+    background: var(--gradient-secondary);
+    opacity: 20%;
+  }
+  /* Hover state - reverse gradient with dark end */
+  .bg-gradient-secondary:hover {
+    background: var(--gradient-secondary-reverse);
+    @apply ring-2;
+  }
+
+  /* ============================================================================
+     SECONDARY GRADIENT — Base class with :hover pseudo-class
+     ============================================================================ */
+
+  /* Secondary gradient - base state */
+  .bg-gradient-accent {
+    background: var(--gradient-accent);
+  }
+  /* Hover state - reverse gradient with dark end */
+  .bg-gradient-accent:hover {
+    background: var(--gradient-accent-reverse);
+  }
+
+  /* ============================================================================
+     SURFACE GRADIENT — Base class with :hover pseudo-class
+     ============================================================================ */
+
+  /* Surface gradient - base state */
+  .bg-gradient-surface {
+    background: var(--gradient-surface);
+  }
+  /* Hover state - lift elevation */
+  .bg-gradient-surface:hover {
+    background: var(--gradient-surface-lift);
+  }
+
+  /* ============================================================================
+     HERO GRADIENT — Base class with :hover pseudo-class
+     ============================================================================ */
+
+  /* Hero gradient - base state */
+  .bg-gradient-hero {
+    background: var(--gradient-hero);
+  }
+  /* Hover state - color shift */
+  .bg-gradient-hero:hover {
+    background: var(--gradient-surface);
+  }
+
+  /* ============================================================================
+     REVERSE GRADIENTS (Dark End)
+     ============================================================================ */
+
+  /* Primary reverse - dark end */
+  .bg-gradient-primary-reverse {
+    background: linear-gradient(135deg, var(--primary-subtle), var(--primary));
+  }
+
+  /* Accent reverse - dark end */
+  .bg-gradient-accent-reverse {
+    background: linear-gradient(135deg, var(--accent-subtle), var(--accent));
+  }
+
+  /* ============================================================================
+     PREMIUM MULTI-COLOR GRADIENTS
+     ============================================================================ */
+
+  /* Primary premium - 3 colors, dark end */
+  .bg-gradient-primary-premium {
+    background: linear-gradient(
+      135deg,
+      var(--primary-subtle),
+      var(--primary),
+      var(--secondary)
+    );
+  }
+
+  /* Accent premium - 3 colors, dark end */
+  .bg-gradient-accent-premium {
+    background: linear-gradient(
+      135deg,
+      var(--accent-subtle),
+      var(--accent),
+      var(--primary)
+    );
+  }
+
+  /* Surface premium - elevated with depth */
+  .bg-gradient-surface-premium {
+    background: linear-gradient(
+      145deg,
+      var(--surface-card),
+      var(--primary-subtle),
+      var(--secondary-subtle)
+    );
+  }
+
+  /* ============================================================================
+     TRANSITION UTILITIES
+     ============================================================================ */
+
+  .transition-fast {
+    transition-duration: var(--transition-fast);
+  }
+
+  .transition-base {
+    transition-duration: var(--transition-base);
+  }
+
+  .transition-slow {
+    transition-duration: var(--transition-slow);
+  }
+
+  .transition-spring {
+    transition: all var(--transition-spring);
+  }
+
+  /* ---- Base Surfaces ---- */
+
+  .surface-base {
+    background-color: var(--surface-base);
+    border: 1px solid var(--border);
+  }
+
+  .surface-card {
+    background: var(--gradient-surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-md);
+  }
+
+  .surface-card-hover:hover {
+    background: var(--gradient-surface-hover);
+    box-shadow: var(--glow-subtle) var(--primary-glow);
+    transition:
+      background var(--transition-base),
+      box-shadow var(--transition-base),
+      border-color var(--transition-base);
+    @apply ring-2;
+  }
+
+  .surface-popover {
+    background: var(--surface-popover);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-xl);
+  }
+
+  .surface-sheet {
+    background: var(--surface-sheet);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-2xl);
+  }
+
+  .surface-overlay {
+    background: var(--surface-overlay);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .surface-input {
+    background: var(--surface-input);
+    border: 1px solid var(--border);
+  }
+
+  /* ---- Gradient Cards ---- */
+
+  .card-gradient {
+    background: var(--gradient-surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-md);
+  }
+
+  .card-gradient-hover:hover {
+    background: var(--gradient-surface-hover);
+    border-color: var(--border-strong);
+    box-shadow:
+      var(--shadow-lg),
+      var(--glow-subtle) var(--primary-glow);
+  }
+
+  .card-gradient-primary {
+    background: linear-gradient(
+      135deg,
+      var(--primary-subtle),
+      var(--surface-card)
+    );
+    border: 1px solid var(--primary-glow);
+    box-shadow:
+      var(--shadow-md),
+      var(--glow-subtle) var(--primary-glow);
+  }
+
+  .card-gradient-secondary {
+    background: linear-gradient(
+      135deg,
+      var(--secondary-subtle),
+      var(--surface-card)
+    );
+    border: 1px solid var(--secondary-glow);
+    box-shadow:
+      var(--shadow-md),
+      var(--glow-subtle) var(--secondary-glow);
+  }
+
+  .card-gradient-accent {
+    background: linear-gradient(
+      135deg,
+      var(--accent-subtle),
+      var(--surface-card)
+    );
+    border: 1px solid var(--accent-glow);
+    box-shadow:
+      var(--shadow-md),
+      var(--glow-subtle) var(--accent-glow);
+  }
+
+  .card-gradient-destructive {
+    background: linear-gradient(
+      135deg,
+      var(--destructive-subtle),
+      var(--surface-card)
+    );
+    border: 1px solid var(--destructive-glow);
+    box-shadow:
+      var(--shadow-md),
+      var(--glow-subtle) var(--destructive-glow);
+  }
+
+  /* ---- Border Glow (Subtle) ---- */
+
+  .border-glow {
+    position: relative;
+    border-radius: var(--radius);
+  }
+
+  .border-glow::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    background: var(--gradient-border);
+    background-size: 300% 300%;
+    animation: border-flow 8s ease infinite;
+    z-index: -1;
+    opacity: 0.4;
+    filter: blur(2px);
+  }
+
+  @keyframes border-flow {
+    0%,
+    100% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+  }
+
+  /* ---- Subtle Glow Utilities ---- */
+
   .glow-primary {
     box-shadow: var(--glow-medium) var(--primary-glow);
   }
@@ -385,11 +718,11 @@
     box-shadow: var(--glow-subtle) var(--primary-glow);
   }
 
-  .glow-primary-strong {
-    box-shadow: var(--glow-strong) var(--primary-glow);
+  .glow-hover-primary:hover {
+    box-shadow: var(--glow-medium) var(--primary-glow);
+    transition: box-shadow var(--transition-base);
   }
 
-  /* Secondary glow */
   .glow-secondary {
     box-shadow: var(--glow-medium) var(--secondary-glow);
   }
@@ -398,29 +731,53 @@
     box-shadow: var(--glow-subtle) var(--secondary-glow);
   }
 
-  .glow-secondary-strong {
-    box-shadow: var(--glow-strong) var(--secondary-glow);
+  .glow-hover-secondary:hover {
+    box-shadow: var(--glow-medium) var(--secondary-glow);
+    transition: box-shadow var(--transition-base);
   }
 
-  /* Accent glow */
   .glow-accent {
     box-shadow: var(--glow-medium) var(--accent-glow);
+  }
+
+  .glow-hover-accent:hover {
+    box-shadow: var(--glow-medium) var(--accent-glow);
+    transition: box-shadow var(--transition-base);
   }
 
   .glow-accent-subtle {
     box-shadow: var(--glow-subtle) var(--accent-glow);
   }
 
-  .glow-accent-strong {
-    box-shadow: var(--glow-strong) var(--accent-glow);
-  }
-
-  /* Destructive glow */
   .glow-destructive {
     box-shadow: var(--glow-medium) var(--destructive-glow);
   }
 
-  /* Inset glow */
+  .glow-destructive-subtle {
+    box-shadow: var(--glow-subtle) var(--destructive-glow);
+  }
+
+  .glow-hover-destructive:hover {
+    box-shadow: var(--glow-medium) var(--destructive-glow);
+    transition: box-shadow var(--transition-base);
+  }
+
+  .glow-success {
+    box-shadow: var(--glow-medium) var(--success-glow);
+  }
+
+  .glow-success-subtle {
+    box-shadow: var(--glow-subtle) var(--success-glow);
+  }
+
+  .glow-warning {
+    box-shadow: var(--glow-medium) var(--warning-glow);
+  }
+
+  .glow-warning-subtle {
+    box-shadow: var(--glow-subtle) var(--warning-glow);
+  }
+
   .glow-inset-primary {
     box-shadow: var(--glow-inset) var(--primary-glow);
   }
@@ -429,58 +786,137 @@
     box-shadow: var(--glow-inset) var(--secondary-glow);
   }
 
-  /* Animated glow pulse */
+  /* ---- Animated Glow Pulse (Subtle) ---- */
+
   @keyframes glow-pulse {
     0%,
     100% {
-      opacity: 0.6;
+      opacity: 0.5;
     }
     50% {
-      opacity: 1;
+      opacity: 0.8;
     }
   }
 
   .glow-pulse-primary {
-    animation: glow-pulse 2s ease-in-out infinite;
+    animation: glow-pulse 3s ease-in-out infinite;
     box-shadow: var(--glow-medium) var(--primary-glow);
   }
 
   .glow-pulse-secondary {
-    animation: glow-pulse 2s ease-in-out infinite;
+    animation: glow-pulse 3s ease-in-out infinite;
     box-shadow: var(--glow-medium) var(--secondary-glow);
   }
 
   .glow-pulse-accent {
-    animation: glow-pulse 2s ease-in-out infinite;
+    animation: glow-pulse 3s ease-in-out infinite;
     box-shadow: var(--glow-medium) var(--accent-glow);
   }
 
-  /* Hover glow intensification */
-  .glow-hover-primary:hover {
-    box-shadow: var(--glow-strong) var(--primary-glow);
-    transition: box-shadow var(--transition-base);
+  /* ============================================================================
+     UTILITIES — Animated Conic Gradient Border (Rotating Border Glow)
+     ============================================================================ */
+
+  /* Animated conic gradient border - base class */
+  .animated-conic-border {
+    position: relative;
+    border-radius: var(--radius);
+    background: var(--surface-card);
+    border: 1px solid transparent;
   }
 
-  .glow-hover-secondary:hover {
-    box-shadow: var(--glow-strong) var(--secondary-glow);
-    transition: box-shadow var(--transition-base);
+  .animated-conic-border::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: calc(var(--radius) + 2px);
+    background: var(--gradient-border);
+    background-size: 300% 300%;
+    animation: conic-rotate 6s linear infinite;
+    z-index: -1;
+    opacity: 0.3;
+    filter: blur(4px);
+    transition:
+      opacity var(--transition-base),
+      filter var(--transition-base);
   }
 
-  .glow-hover-accent:hover {
-    box-shadow: var(--glow-strong) var(--accent-glow);
-    transition: box-shadow var(--transition-base);
+  .animated-conic-border::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    /* Adjusting Border radius may be irrelevant -- Animation should have the conic gradient spinning behind the element
+    -  as a -- as a shadow or slightly larger element whose permeters spread wider than the original element  */
+    border-radius: calc(var(--radius) + 1px);
+    background: var(--gradient-border);
+    background-size: 300% 300%;
+    animation: conic-rotate 6s linear infinite;
+    z-index: -1;
+    opacity: 0.4;
+    transition: opacity var(--transition-base);
   }
 
-  .glow-hover-destructive:hover {
-    box-shadow: var(--glow-strong) var(--destructive-glow);
-    transition: box-shadow var(--transition-base);
+  /* Hover state - full opacity glow */
+  .animated-conic-border:hover::before {
+    opacity: 0.6;
+    filter: blur(8px);
+  }
+
+  .animated-conic-border:hover::after {
+    opacity: 0.4;
+  }
+
+  @keyframes conic-rotate {
+    0% {
+      background-position: 0% 50%;
+    }
+    100% {
+      background-position: 300% 50%;
+    }
+  }
+
+  /* Variant for buttons with padding preserved */
+  .animated-conic-border-btn {
+    position: relative;
+    border-radius: var(--radius);
+    background: var(--surface-card);
+    overflow: hidden;
+  }
+
+  .animated-conic-border-btn::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: calc(var(--radius) + 2px);
+    background: var(--gradient-border);
+    background-size: 300% 300%;
+    animation: conic-rotate 6s linear infinite;
+    z-index: -1;
+    opacity: 0.25;
+    filter: blur(4px);
+    transition:
+      opacity var(--transition-base),
+      filter var(--transition-base);
+  }
+
+  .animated-conic-border-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+    background: var(--surface-card);
+    z-index: -1;
+  }
+
+  .animated-conic-border-btn:hover::before {
+    opacity: 0.55;
+    filter: blur(8px);
   }
 
   /* ============================================================================
      UTILITIES — Skeleton / Loading Animations
      ============================================================================ */
 
-  /* Skeleton gradient shift (left-to-right shimmer) */
   @keyframes skeleton-shimmer {
     0% {
       background-position: -200% 0;
@@ -494,25 +930,14 @@
     background: linear-gradient(
       90deg,
       var(--muted) 25%,
-      color-mix(in oklch, var(--muted-foreground) 10%, transparent) 50%,
+      color-mix(in oklch, var(--muted-foreground) 12%, transparent) 50%,
       var(--muted) 75%
     );
     background-size: 200% 100%;
-    animation: skeleton-shimmer 1.5s ease-in-out infinite;
+    animation: skeleton-shimmer 2s ease-in-out infinite;
   }
 
-  .skeleton-shimmer-dark {
-    background: linear-gradient(
-      90deg,
-      var(--muted) 25%,
-      color-mix(in oklch, var(--muted-foreground) 15%, transparent) 50%,
-      var(--muted) 75%
-    );
-    background-size: 200% 100%;
-    animation: skeleton-shimmer 1.5s ease-in-out infinite;
-  }
-
-  /* Neon gradient shift (right-to-left color flow) */
+  /* Neon gradient shift */
   @keyframes neon-gradient-shift {
     0% {
       background-position: 200% 50%;
@@ -531,7 +956,7 @@
       var(--primary)
     );
     background-size: 300% 100%;
-    animation: neon-gradient-shift 3s ease infinite;
+    animation: neon-gradient-shift 4s ease infinite;
   }
 
   .neon-gradient-border {
@@ -544,21 +969,15 @@
     position: absolute;
     inset: -1px;
     border-radius: inherit;
-    background: conic-gradient(
-      90deg,
-      var(--primary),
-      var(--secondary),
-      var(--accent),
-      var(--primary)
-    );
-    background-size: 300% 100%;
-    animation: neon-gradient-shift 3s ease infinite;
+    background: var(--gradient-border);
+    background-size: 300% 300%;
+    animation: neon-gradient-shift 6s ease infinite;
     z-index: -1;
-    opacity: 0.6;
-    filter: blur(4px);
+    opacity: 0.35;
+    filter: blur(3px);
   }
 
-  /* Loading bar — gradient shift */
+  /* Loading bar */
   @keyframes loading-gradient-shift {
     0% {
       background-position: 200% 0;
@@ -569,13 +988,7 @@
   }
 
   .loading-gradient {
-    background: linear-gradient(
-      90deg,
-      var(--primary),
-      var(--secondary),
-      var(--accent),
-      var(--primary)
-    );
+    background: var(--gradient-hero);
     background-size: 300% 100%;
     animation: loading-gradient-shift 2s ease infinite;
   }
@@ -587,12 +1000,10 @@
   .text-balance {
     text-wrap: balance;
   }
-
   .text-pretty {
     text-wrap: pretty;
   }
 
-  /* Font weights via Poppins */
   .font-light {
     font-weight: 300;
   }
@@ -613,7 +1024,7 @@
   }
 
   /* ============================================================================
-     UTILITIES — Card Tilt (for future use)
+     UTILITIES — Card Tilt
      ============================================================================ */
 
   .card-tilt {
@@ -623,85 +1034,5 @@
 
   .card-tilt:hover {
     transform: perspective(1000px) rotateX(2deg) rotateY(-2deg) scale(1.02);
-  }
-
-  /* ============================================================================
-     UTILITIES — Legacy (kept for compatibility)
-     ============================================================================ */
-
-  .logBox {
-    box-shadow: 0 0 30px 10px rgba(142, 21, 134, 0.2);
-  }
-
-  .signBox {
-    box-shadow: 0 0 30px 10px rgba(128, 142, 21, 0.2);
-  }
-
-  .cronBox {
-    box-shadow: 0 0 30px 10px rgba(166, 187, 7, 0.2);
-  }
-
-  .logButtonBox:hover {
-    box-shadow: 0 0 20px 0 oklch(83.718% 0.16745 148.504);
-  }
-
-  .hoverButtonBox:hover {
-    box-shadow: 0 0 20px 0 #0958a2;
-  }
-
-  .buttonBox {
-    box-shadow: 0 0 20px 0 #0958a2;
-  }
-
-  .scheduleGradient {
-    background-image: linear-gradient(45deg, #231c4666, #870969);
-  }
-
-  .cardGradient {
-    background-image: linear-gradient(45deg, #231c4666, #11083c66);
-  }
-
-  .logGradient {
-    background-image: linear-gradient(45deg, #231c4666, #451048);
-  }
-
-  .signGradient {
-    background-image: linear-gradient(45deg, #231c4666, #1f5761);
-  }
-
-  .logButtonGradient {
-    --start: var(--button1);
-    --end: var(--button2);
-    background-image: linear-gradient(45deg, var(--start), var(--end));
-    transition:
-      --start 1s ease-in,
-      --end 2s ease-in;
-  }
-
-  .logButtonGradient:hover {
-    --start: var(--button1);
-    --end: #44e754;
-    background-image: linear-gradient(45deg, var(--start), var(--end));
-    transition:
-      --end 2s ease,
-      --start 2s ease;
-  }
-
-  .signButtonGradient {
-    --start: var(--button1);
-    --end: var(--button3);
-    background-image: linear-gradient(45deg, var(--start), var(--end));
-    transition:
-      --start 1s ease-in,
-      --end 2s ease-in;
-  }
-
-  .signButtonGradient:hover {
-    --start: var(--button1);
-    --end: #44e754;
-    background-image: linear-gradient(45deg, var(--start), var(--end));
-    transition:
-      --end 2s ease,
-      --start 2s ease;
   }
 }

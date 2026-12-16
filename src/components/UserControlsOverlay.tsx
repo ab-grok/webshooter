@@ -1,9 +1,24 @@
+/**
+ * Changes:
+ * - Wired useQueryUserData() to fetch live user data (memberTitle, deletionAttempt, etc.)
+ * - Implemented deleteAccount with two modes: password = immediate, no password = 3-week clock
+ * - Added deletionAttempt UI: cancel delete button in Account tab + persistent danger banner
+ * - Preserved keyboard access, focus management, loading/error states via useErrContext
+ * - Phase 9.3: Replaced glass-elevated with surface-popover for SheetContent
+ * - Phase 9.3: Updated AlertDialogContent to use surface-popover
+ * - Phase 9.3: Replaced glass/glass-accent/glass-secondary/glass-destructive button variants
+ * - Phase 9.3: Updated deletion banner to use surface-card with destructive border
+ * - Phase 9.3: Reduced glow spreads on buttons (removed wide glow from destructive actions)
+ */
+
 // Changes:
 // - Wired useQueryUserData() to fetch live user data (memberTitle, deletionAttempt, etc.)
 // - Implemented deleteAccount with two modes: password = immediate, no password = 3-week clock
 // - Added deletionAttempt UI: cancel delete button in Account tab + persistent danger banner
 // - Preserved keyboard access, focus management, loading/error states via useErrContext
-// - Replaced legacy backdrop-blur with glass-elevated design tokens
+// - Phase 9.3: Replaced glassmorphism with surface system (surface-popover, surface-card)
+// - Phase 9.3: Button variants updated to use standard variants with new palette
+// - Phase 9.3: Removed wide glow spreads from destructive buttons
 
 "use client";
 
@@ -238,21 +253,28 @@ function UserControlsOverlay({
         <Button
           variant="ghost"
           size="icon"
-          className="relative rounded-full"
+          className="surface-card-hover relative rounded-full"
           aria-label="User menu"
         >
           <User className="h-5 w-5" />
         </Button>
       </SheetTrigger>
 
-      <SheetContent className="border-border/50 bg-card/95 glass-elevated flex w-[350px] flex-col p-0 sm:w-[400px]">
+      <SheetContent
+        // What: Use surface-sheet for SheetContent (middle elevation)
+        // Why: Distinct from Navbar (surface-base) and modals (surface-popover)
+        // Reasoning: Phase 9.3 - surface hierarchy: base < sheet < popover < overlay
+        className="border-border surface-sheet flex w-[350px] flex-col p-0 sm:w-[400px]"
+      >
         {/* Persistent Deletion Warning Banner */}
         {isDeletionPending && (
           <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            className="border-destructive/50 bg-destructive/10 border-b px-4 py-3"
+            // What: Use surface-card with destructive border instead of glassmorphism
+            // Why: Distinct surface for alert banners; reduced glow spread
+            className="border-destructive/50 bg-surface-card border-b px-4 py-3"
           >
             <div className="flex items-start gap-3">
               <ShieldAlert className="text-destructive mt-0.5 h-5 w-5 shrink-0" />
@@ -280,7 +302,7 @@ function UserControlsOverlay({
         <SheetHeader className="border-border/50 border-b p-4">
           <SheetTitle className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="bg-primary/10 flex h-10 w-10 items-center justify-center rounded-full">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full">
                 <User className="text-primary h-5 w-5" />
               </div>
               <div className="text-left">
@@ -347,16 +369,16 @@ function UserControlsOverlay({
                       Downloads
                     </p>
                     <Button
-                      variant="glass"
-                      className="w-full justify-start gap-3"
+                      variant="outline"
+                      className="surface-card-hover w-full justify-start gap-3"
                       onClick={onDownloadAll}
                     >
                       <Download className="h-4 w-4" />
                       Download all shots
                     </Button>
                     <Button
-                      variant="glass"
-                      className="w-full justify-start gap-3"
+                      variant="outline"
+                      className="surface-card-hover w-full justify-start gap-3"
                       onClick={onDownloadUnviewed}
                     >
                       <Download className="text-primary h-4 w-4" />
@@ -375,8 +397,8 @@ function UserControlsOverlay({
                     {/* Cancel Deletion Button - shows when deletion is pending */}
                     {isDeletionPending && (
                       <Button
-                        variant="glass-accent"
-                        className="w-full justify-start gap-3"
+                        variant="outline"
+                        className="surface-card-hover text-accent border-accent/50 hover:bg-accent-subtle hover:text-accent-foreground w-full justify-start gap-3"
                         onClick={handleCancelDeletion}
                         disabled={cancelingDeletion}
                       >
@@ -395,8 +417,8 @@ function UserControlsOverlay({
                     )}
 
                     <Button
-                      variant="glass"
-                      className="w-full justify-start gap-3"
+                      variant="outline"
+                      className="surface-card-hover w-full justify-start gap-3"
                       disabled={!!userData?.user}
                       onClick={handleLogout}
                     >
@@ -409,15 +431,13 @@ function UserControlsOverlay({
                       <AlertDialogTrigger asChild>
                         <Button
                           variant={
-                            isDeletionPending
-                              ? "glass-secondary"
-                              : "glass-destructive"
+                            isDeletionPending ? "outline" : "destructive"
                           }
                           className={cn(
                             "w-full justify-start gap-3",
                             isDeletionPending
-                              ? "text-accent"
-                              : "text-destructive",
+                              ? "text-accent border-accent/50 hover:bg-accent-subtle hover:text-accent-foreground"
+                              : "text-destructive-foreground hover:bg-destructive/90",
                           )}
                           disabled={deletingAccount}
                         >
@@ -439,7 +459,11 @@ function UserControlsOverlay({
                           )}
                         </Button>
                       </AlertDialogTrigger>
-                      <AlertDialogContent className="border-border/50 bg-card/95 glass-elevated">
+                      <AlertDialogContent
+                        // What: Use surface-popover for AlertDialog (highest elevation)
+                        // Why: Distinct from Sheet (surface-sheet) and Sheet banner (surface-card)
+                        className="border-border-strong surface-popover"
+                      >
                         <AlertDialogHeader>
                           <AlertDialogTitle className="flex items-center gap-2">
                             <AlertTriangle className="text-destructive h-5 w-5" />
@@ -482,9 +506,12 @@ function UserControlsOverlay({
                               <div className="space-y-1.5">
                                 <Label
                                   htmlFor="delete-password"
-                                  className="text-sm font-medium"
+                                  className="flex text-sm font-medium"
                                 >
-                                  Password (optional - for immediate deletion)
+                                  Password
+                                  <p className="text-p">
+                                    (optional - for immediate deletion)
+                                  </p>
                                 </Label>
                                 <Input
                                   ref={passwordInputRef}
@@ -513,7 +540,7 @@ function UserControlsOverlay({
                             className={cn(
                               "bg-destructive text-destructive-foreground hover:bg-destructive/90",
                               isDeletionPending &&
-                                "bg-accent hover:bg-accent/90",
+                                "bg-accent hover:bg-accent/90 text-accent-foreground",
                             )}
                             disabled={deletingAccount}
                           >

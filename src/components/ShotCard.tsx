@@ -1,7 +1,22 @@
+/**
+ * Changes:
+ * - Fixed `<Image>` rendering (`fill`, `unoptimized`, `sizes`, removed invalid `placeholder="blur"` without `blurDataURL` and stray JSX parentheses).
+ * - Derived `isViewed` from `localViewed || shot.viewed` to stay synced with React Query optimistic updates.
+ * - Phase 9.3: Replaced glass-elevated with surface-card for Card
+ * - Phase 9.3: Replaced glass-subtle with surface-card for overlay actions
+ * - Phase 9.3: Replaced glass/glass-primary button variants with outline/default + surface-card-hover
+ * - Phase 9.3: Removed glow-primary-subtle hover, use card-gradient-hover for subtle elevation
+ * - Phase 9.3: Reduced glow spreads, prefer borders over glow
+ * - Phase 9.3: Updated unviewed indicator to use primary variable
+ */
+
 // Changes:
 // - Fixed `<Image>` rendering (`fill`, `unoptimized`, `sizes`, removed invalid `placeholder="blur"` without `blurDataURL` and stray JSX parentheses).
 // - Derived `isViewed` from `localViewed || shot.viewed` to stay synced with React Query optimistic updates.
-// components/ShotCard.tsx
+// - Phase 9.3: Replaced glassmorphism with surface system (surface-card, card-gradient-hover)
+// - Phase 9.3: Button variants updated to use standard variants with new palette
+// - Phase 9.3: Reduced glow spreads, removed default glow on cards
+
 "use client";
 
 import React from "react";
@@ -152,8 +167,10 @@ function ShotCard({
     >
       {/* hope parent clicks are not propagated to children -- ie when card is clicked both Card.onClick and Card.CardContent.(Motion.div).Button.onClick is triggered  */}
       <Card
-        //place hover:box-shadow
-        className={`group glass-elevated hover:border-primary/50 relative h-full cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-lg hover:glow-primary-subtle ${
+        // What: Use card-gradient-hover for hover elevation instead of glow
+        // Why: Phase 9.3 - prefer gradients/borders over glow; surface-card with hover gradient
+        // Reasoning: glass-elevated + glow-primary-subtle replaced with surface-card + card-gradient-hover
+        className={`group surface-card card-gradient-hover hover:border-primary/50 relative h-full cursor-pointer overflow-hidden transition-all duration-300 ${
           isOpen ? "ring-primary border-primary ring-2" : ""
         }`}
         onClick={handleClicked}
@@ -194,22 +211,24 @@ function ShotCard({
             <motion.div
               initial={{ opacity: 0 }}
               whileHover={{ opacity: 1 }}
-              className="glass-subtle absolute inset-0 flex items-center justify-center gap-2 opacity-0 transition-opacity group-hover:opacity-100"
+              // What: Use surface-card for overlay (replaces glass-subtle)
+              // Why: Distinct surface for overlay actions; consistent with surface hierarchy
+              className="surface-card absolute inset-0 flex items-center justify-center gap-2 opacity-0 transition-opacity group-hover:opacity-100"
             >
               <Button
                 size="icon-sm"
-                variant="glass"
+                variant="outline"
                 onClick={downloadShot}
-                className="h-8 w-8 p-0"
+                className="h-8 w-8 p-0 surface-card-hover"
                 aria-label="Download Shot"
               >
                 <Download className="h-4 w-4" />
               </Button>
               <Button
                 size="icon-sm"
-                variant="glass"
+                variant="outline"
                 onClick={copyHtml}
-                className="h-8 w-8 p-0"
+                className="h-8 w-8 p-0 surface-card-hover"
                 aria-label={copied ? "HTML copied" : "Copy HTML"}
               >
                 {copied ? (
@@ -222,10 +241,10 @@ function ShotCard({
                 //mark as viewed
                 <Button
                   size="icon-sm"
-                  variant="glass-primary"
+                  variant="outline"
                   onClick={markViewed}
                   disabled={markingViewed}
-                  className="h-8 w-8 p-0"
+                  className="h-8 w-8 p-0 text-primary border-primary/50 hover:bg-primary-subtle hover:text-primary-foreground surface-card-hover"
                   aria-label="Mark as viewed"
                 >
                   <Eye className="h-4 w-4" />

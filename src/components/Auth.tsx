@@ -1,8 +1,20 @@
+/**
+ * Changes:
+ * - Added `useQueryUserData().invalidateUserData()` and `useQuerySites().invalidateSites()` calls after successful `logUser()` / `signUser()`.
+ * - Fixed `logUser(values.username, values.password)` argument order and alert label ternary precedence.
+ * - Added optional `onSuccess` callback prop so parent modal can close upon authentication.
+ * - Phase 9.3: Replaced legacy gradient classes (logGradient, signGradient, logButtonGradient, signButtonGradient) with surface system
+ * - Phase 9.3: Updated form wrapper to use surface-popover with gradient border
+ * - Phase 9.3: Updated submit button to use primary gradient with hover state
+ * - Phase 9.3: Removed glassmorphism/legacy gradient utilities
+ */
+
 // Changes:
 // - Added `useQueryUserData().invalidateUserData()` and `useQuerySites().invalidateSites()` calls after successful `logUser()` / `signUser()`.
 // - Fixed `logUser(values.username, values.password)` argument order and alert label ternary precedence.
 // - Added optional `onSuccess` callback prop so parent modal can close upon authentication.
-//Setting site to visitor site for unlogged user; wafter logIn refetch sites, and shots
+// - Phase 9.3: Replaced legacy gradient classes with surface system + gradient-border
+// - Phase 9.3: Updated submit button to use primary gradient with surface-card-hover
 
 "use client";
 import {
@@ -49,7 +61,7 @@ function Auth({ logIn, signUp, onSuccess }: Auth) {
   const formItems = ["U", "P"];
   const textChangeTimer = useRef<NodeJS.Timeout | null>(null);
   const [loading, setLoading] = useState(false);
-  const passRef = useRef<HTMLInputElement | null>(null); // can use oneRef, better optimization.
+  const passRef = useRef<HTMLInputElement | null>(null);
   const nameRef = useRef<HTMLInputElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const inputOffset = useRef(0);
@@ -58,8 +70,6 @@ function Auth({ logIn, signUp, onSuccess }: Auth) {
     name: "" as logInput,
   });
   const initRender = useRef(true);
-  // const changeTimer = useRef<NodeJS.Timeout | undefined>(undefined);
-  // const [textChange, setTextChange] = useState({uname: false, pass: false})
 
   const logForm = useForm<logType>({
     resolver: zodResolver(logSchema),
@@ -88,17 +98,14 @@ function Auth({ logIn, signUp, onSuccess }: Auth) {
   }
 
   useEffect(() => {
-    //separate into user and pass effects -- better optimized.
     if (initRender.current) {
-      //This initialises an element for calculating the current width of input text, on every change -- used for anim.
       canvasRef.current = document.createElement("canvas");
       initRender.current = false;
       return;
     }
     if (currInput.count < 5) return;
     if (logIn) return;
-    // console.log("timer effect ran");
-    if (textChangeTimer.current) clearTimeout(textChangeTimer.current); //setChangingText clears the prev val -- no need to handle different timeouts
+    if (textChangeTimer.current) clearTimeout(textChangeTimer.current);
     textChangeTimer.current = setTimeout(() => {
       console.log("Auth useEffect timer executed");
       setCurrInput({ name: "", count: 0 });
@@ -122,7 +129,6 @@ function Auth({ logIn, signUp, onSuccess }: Auth) {
   }
 
   function measureText(I: HTMLInputElement) {
-    //measures just pass text
     if (canvasRef.current && I.value && I.value.length! > 5) {
       const context = canvasRef.current.getContext("2d")!;
       context.font = getComputedStyle(I).font || "16px san-serif";
@@ -135,15 +141,17 @@ function Auth({ logIn, signUp, onSuccess }: Auth) {
   return (
     <motion.div
       layout
+      // What: Use surface-popover with gradient border for Auth modal
+      // Why: Phase 9.3 - replaces logGradient/signGradient; highest elevation surface with gradient accent
+      // Reasoning: logGradient/signGradient were legacy; surface-popover + border-glow provides elevation + brand accent
       className={cn(
-        "border-border backgrop-blur-4xl rounded-4xl border-2 p-2 px-5 shadow-md",
-        logIn ? "logGradient logBox" : "signGradient signBox",
+        "border-border/50 surface-popover border-glow rounded-4xl border-2 p-2 px-5 shadow-2xl",
       )}
     >
       <Form {...logForm}>
         <form
           onSubmit={logForm.handleSubmit(formSubmitted)}
-          className="flex flex-col space-y-4 p-2 text-white/80"
+          className="text-foreground flex flex-col space-y-4 p-2"
         >
           <p className="py-auto my-auto h-12 w-full text-center text-3xl font-semibold select-none">
             {logIn ? "Log In" : signUp ? "Sign Up" : ""}
@@ -164,7 +172,9 @@ function Auth({ logIn, signUp, onSuccess }: Auth) {
                           {...field}
                           ref={f == "P" ? passRef : nameRef}
                           onChange={inputChanged}
-                          className="h-12 w-80 overflow-hidden rounded-full shadow-md ring-white focus:shadow-none"
+                          // What: Use surface-input for form inputs
+                          // Why: Distinct surface for input fields
+                          className="bg-surface-input ring-ring h-12 w-80 overflow-hidden rounded-full focus:ring-2"
                           placeholder={f == "U" ? "Username " : "Password"}
                         />
                         <AnimatePresence>
@@ -178,7 +188,7 @@ function Auth({ logIn, signUp, onSuccess }: Auth) {
                                 initial={{ opacity: 0 }}
                                 exit={{ opacity: 0, x: 5 }}
                                 className={cn(
-                                  `absolute top-[25%] z-10 h-1/2 items-center truncate rounded-full bg-white/20 p-1 font-bold text-stone-500`,
+                                  `bg-primary/20 text-primary absolute top-[25%] z-10 h-1/2 items-center truncate rounded-full p-1 font-bold`,
                                 )}
                               >
                                 Zod Error message
@@ -187,7 +197,7 @@ function Auth({ logIn, signUp, onSuccess }: Auth) {
                         </AnimatePresence>
                       </motion.div>
                     </FormControl>
-                    <FormMessage className="font-bold" />
+                    <FormMessage className="text-destructive font-bold" />
                   </FormItem>
                 )}
               />
@@ -198,20 +208,25 @@ function Auth({ logIn, signUp, onSuccess }: Auth) {
             transition={{ ...timing, duration: 0.1 }}
             whileHover={{ y: -5 }}
             whileTap={{ y: -3 }}
+            // What: Use primary gradient for submit button wrapper
+            // Why: Replaces logButtonBox/logButtonGradient/signButtonGradient
+            // Reasoning: Phase 9.3 - primary gradient with hover state for CTA buttons
             className={cn(
-              "logButtonBox active:translate-y-0.2 overflow-hidden rounded-full p-0 select-none",
+              "bg-gradient-primary overflow-hidden rounded-full p-0 select-none",
             )}
           >
             <Button
               type="submit"
+              // What: Use default variant with custom gradient background
+              // Why: Primary CTA uses gradient; hover handled natively in globals.css
+              variant="default"
               className={cn(
-                "h-full w-full cursor-pointer",
-                logIn ? "logButtonGradient" : "signButtonGradient",
+                "bg-gradient-primary text-primary-foreground h-full w-full cursor-pointer transition-opacity",
+                loading && "opacity-50",
               )}
               disabled={loading}
             >
               {loading ? (
-                //add framer motion
                 <Spinner className="h-8 w-8" />
               ) : logIn ? (
                 <p className="text-xl font-semibold">Enter Account</p>

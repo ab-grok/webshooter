@@ -475,7 +475,7 @@ function Gallery({
                 key={`skeleton-older-${i}`}
                 className="mx-auto !w-50"
               >
-                <ShotSkeleton />
+                {/* <ShotSkeleton /> */}
               </SwiperSlide>
             ))}
 
