@@ -848,7 +848,7 @@ export async function getVisitorShots(shotSet) {
     const { signedUrls, error: e } = await getSignedUrls(keys);
 
     if (e || !signedUrls?.length)
-      throw { error: "Could not get signed urls!" + e };
+      throw { error: "Could not get signed urls!" + JSON.stringify(e) };
 
     //normalize shotsData array to include new signedUrls
     shotsData = shotsData.map((shot) => {
@@ -953,6 +953,8 @@ async function getSignedUrls(keys) {
       body: JSON.stringify(keys),
     };
 
+    console.log("In getSignedUrls", { keys, shooterAPI });
+
     const res = await fetch(shooterAPI, options);
 
     if (res.ok) return { signedUrls: await res.json() };
@@ -968,7 +970,7 @@ async function getSignedUrls(keys) {
     if (error) throw { error };
   } catch (e) {
     console.error("Error in getSignedUrl: ", e);
-    return { error: "Error getting getSignedUrls: " + (e || "") };
+    return { error: "Error getting getSignedUrls: " + (e?.error || "") };
   }
 }
 

@@ -8,6 +8,7 @@
  * - Phase 9.3: Updated toolbar to use surface-card with border
  * - Phase 9.3: Updated buttons to use surface-card-hover for proper hover contrast
  * - Phase 9.3: Removed glassmorphism utilities
+ * - Anchored the spring-animated drawer beside the menu rail and preserved the rail above its overlay
  */
 
 // Overview of changes:
@@ -252,7 +253,7 @@ function RichTextEditor({
             title={item.label}
             aria-label={item.label}
             aria-pressed={item.active}
-            className="h-7 w-7 surface-card-hover"
+            className="surface-card-hover h-7 w-7"
           >
             {item.icon}
           </Button>
@@ -484,7 +485,7 @@ function NotepadBody({
           size="sm"
           onClick={flushSave}
           disabled={!hasPendingWrite || notesMutating || notesLoading}
-          className="h-7 gap-1.5 px-2 text-xs surface-card-hover"
+          className="surface-card-hover h-7 gap-1.5 px-2 text-xs"
         >
           <Save className="h-3.5 w-3.5" />
           Save
@@ -494,7 +495,10 @@ function NotepadBody({
       {/* Error indicator with retry */}
       {activeError && (
         <div className="px-4 pt-2">
-          <Alert variant="destructive" className="py-2 surface-card border-destructive/50">
+          <Alert
+            variant="destructive"
+            className="surface-card border-destructive/50 py-2"
+          >
             <AlertCircle className="h-4 w-4" />
             <AlertDescription className="flex items-center justify-between gap-2 text-xs">
               <span>
@@ -505,7 +509,7 @@ function NotepadBody({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-6 shrink-0 gap-1 px-2 text-xs surface-card-hover"
+                className="surface-card-hover h-6 shrink-0 gap-1 px-2 text-xs"
                 onClick={() => {
                   if (notesError) {
                     void notesRefetch();
@@ -590,10 +594,20 @@ function Notepad({ open, onOpenChange, userData }: NotepadProps) {
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
         side="left"
+        motionPreset="spring"
+        overlayClassName="!left-[4.75rem] z-40 bg-black/25 backdrop-blur-[1px]"
+        style={{
+          left: "4.75rem",
+          top: "0.75rem",
+          bottom: "0.75rem",
+          height: "calc(100dvh - 1.5rem)",
+          width: "min(34rem, calc(100vw - 5.5rem))",
+          maxWidth: "none",
+        }}
         // What: Use surface-sheet for SheetContent (middle elevation)
-        // Why: Distinct from Navbar (surface-base) and modals (surface-popover)
+        // Why: Keep the drawer adjacent to the MenuBar instead of covering it from the viewport edge.
         // Reasoning: Phase 9.3 - surface hierarchy: base < sheet < popover < overlay
-        className="border-border surface-sheet flex w-full flex-col gap-0 p-0 sm:max-w-lg"
+        className="border-border surface-sheet z-40 flex flex-col gap-0 rounded-[1.5rem] p-0"
       >
         <SheetHeader className="border-border/50 border-b p-4">
           <SheetTitle className="flex items-center gap-2">

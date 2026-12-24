@@ -34,12 +34,17 @@ import React, {
 } from "react";
 import { Alert, AlertDescription } from "./ui/alert";
 import { Button } from "./ui/button";
-import { AnimatePresence, motion, spring, Transition } from "framer-motion";
+import { AnimatePresence, motion, Transition } from "framer-motion";
 import SelectedViewer from "./SelectedViewer";
 import { preserveScrollType, usePreserveScroll } from "@/lib/usePreserveScroll";
 import { delShot, getDbShotKeys, getUnviewedIds } from "@/lib/actions";
 import { formatDate } from "@/lib/dateformatter";
-import Gallery from "./Gallery";
+import GalleryController, {
+  type GalleryRenderProps,
+} from "./GalleryController";
+import SwiperGallery from "./SwiperGallery";
+import MasonryGallery from "./MasonryGallery";
+import type { GalleryMode } from "@/lib/galleryMode";
 import { useErrContext } from "@/app/(main)/ErrContext";
 import { cn } from "@/lib/utils";
 
@@ -54,9 +59,14 @@ export const timing: Transition = {
   duration: 0.5,
 };
 
+/**
+ * What: Defines the page-controlled props used to coordinate gallery behavior.
+ * Why: Gallery mode and selection remain owned above mode-specific renderers.
+ */
 type ShotsProp = {
   refresh: string; //state var from userSites refreshShots -- why reload sites.
   site: string;
+  galleryMode: GalleryMode;
   onAddSite: () => void;
   preserveScroll: preserveScrollType;
   deleteSelectedShots: number; //Server as trigger activated from navbar to delete whatever shots' been selected
@@ -75,6 +85,7 @@ type ShotsProp = {
 function Shots({
   refresh,
   site,
+  galleryMode,
   preserveScroll,
   selectedShots,
   deleteSelectedShots,
@@ -91,6 +102,38 @@ function Shots({
 }: ShotsProp) {
   // const [siteShots, setSiteShots] = useState<shot[]>();
   const [openedShot, setOpenedShot] = useState<shotData>(); //send setter to gallery>shotCard //used for viewed mod!
+
+  // What: Select the renderer in Shots and feed it the controller's shared shot data.
+  // Why: SwiperGallery and MasonryGallery stay presentation-only and reuse parent actions.
+  // Edge Case: Switching the mode unmounts only the renderer; state remains above it.
+  const renderGallery = useCallback(
+    (props: GalleryRenderProps) =>
+      galleryMode === "swiper" ? (
+        <SwiperGallery {...props} />
+      ) : (
+        <MasonryGallery
+          site={props.site}
+          shots={props.shots}
+          openedShot={props.openedShot}
+          selectedShots={props.selectedShots}
+          position={props.position}
+          onPositionChange={props.onPositionChange}
+          fetchingPrevShots={props.fetchingPrevShots}
+          fetchingNextShots={props.fetchingNextShots}
+          shotsLoading={props.shotsLoading}
+          noMorePrev={props.noMorePrev}
+          noMoreNext={props.noMoreNext}
+          onReachBeginning={props.onReachBeginning}
+          onReachEnd={props.onReachEnd}
+          onOpenedShot={props.onOpenedShot}
+          onViewed={props.onViewed}
+          onDelete={props.onDelete}
+          toggleSelect={props.toggleSelect}
+          getUrlBlob={props.getUrlBlob}
+        />
+      ),
+    [galleryMode],
+  );
   // const [prevOpenedShotId, setPrevOpenedShotId] = useState<number>(); // Delete -- Used in previous unviewed count effect
   // const [delIds, setDelIds] = useState<number[] | []>(); // Delete -- Used in previous unviewed count effect
   // const [newShots, setNewShots] = useState(0); // Delete -- Used in previous unviewed count effect
@@ -99,16 +142,73 @@ function Shots({
   //hooks
   const { download, openInNewTab } = useDownloader(); //custom downloader
   const { shotsLoading, shotsError, shots, ...r } = useQueryShots(site); //shots entry point
-  const { shotsRefetch, shotsRefetching, fetchNextShots, fetchPrevShots } = r;
+  const { shotsRefetch, fetchNextShots } = r;
   const { mutateDelErr, mutateDel, delReset, mutatingDel } = useMutateDel(site); //setShots deleting
   const { setErrBody } = useErrContext();
-  const { swiperRefs } = preserveScroll;
-
   //siteShots will update when shots is defined; useMemo prevents recomputation on [non shots changed] rerenders
   const siteShots = useMemo(
     () => shots?.pages.flatMap((shots) => shots?.shotsData ?? []),
     [shots],
   );
+
+  // What: Navigate within the currently loaded shot pages without changing the open/close state.
+  // Why: The viewer follows the same ordering as both gallery modes and cannot navigate beyond loaded shots.
+  // Edge Case: Keep the current shot if its ID is absent or navigation reaches a loaded-page boundary.
+  const openedShotIndex = siteShots?.findIndex(
+    (candidate) => candidate.id === openedShot?.id,
+  );
+  const hasPreviousShot = openedShotIndex !== undefined && openedShotIndex > 0;
+  const hasNextShot =
+    openedShotIndex !== undefined &&
+    openedShotIndex >= 0 &&
+    openedShotIndex < (siteShots?.length ?? 0) - 1;
+  const navigateOpenedShot = useCallback(
+    (direction: -1 | 1) => {
+      setOpenedShot((current) => {
+        if (!current || !siteShots?.length) return current;
+        const currentIndex = siteShots.findIndex(
+          (candidate) => candidate.id === current.id,
+        );
+        if (currentIndex < 0) return current;
+        const target = siteShots[currentIndex + direction];
+        return target ?? current;
+      });
+    },
+    [siteShots],
+  );
+
+  // What: Handle viewer keyboard shortcuts once at the Shots level.
+  // Why: Mobile and desktop layouts can mount hidden viewer copies, so listeners must not duplicate.
+  // Edge Case: Escape closes an open viewer; removing its fullscreen element also exits fullscreen.
+  useEffect(() => {
+    if (!openedShot) return;
+
+    const handleViewerKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenedShot(undefined);
+        return;
+      }
+
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target.matches("input, textarea, select, [role='textbox']"))
+      )
+        return;
+
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        navigateOpenedShot(-1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        navigateOpenedShot(1);
+      }
+    };
+
+    window.addEventListener("keydown", handleViewerKeyDown);
+    return () => window.removeEventListener("keydown", handleViewerKeyDown);
+  }, [openedShot, navigateOpenedShot]);
 
   //Fetches new shots from db every 1 min; Throws when !rows
   //Should fetch if noMoreShots -- else the user hasn't scrolled to latest;
@@ -580,6 +680,10 @@ function Shots({
               <SelectedViewer
                 shot={openedShot}
                 onClose={() => setOpenedShot(undefined)}
+                onPrevious={() => navigateOpenedShot(-1)}
+                onNext={() => navigateOpenedShot(1)}
+                hasPrevious={hasPreviousShot}
+                hasNext={hasNextShot}
                 getUrlBlob={getUrlBlob}
                 onDelete={handleDeleteShot}
               />
@@ -594,20 +698,34 @@ function Shots({
           transition={{ ...timing }}
           className="min-h-0 flex-1 p-4"
         >
-          <Gallery
-            siteShots={siteShots}
-            site={site || ""}
-            openedShot={openedShot}
-            onOpenedShot={setOpenedShot}
-            onDeleteShot={handleDeleteShot}
-            preserveScroll={preserveScroll}
-            delSelectedShots={deleteSelectedShots}
-            downloadSelectedShots={downloadSelectedShots}
-            viewSelectedShots={viewSelectedShots}
-            selectedShots={selectedShots}
-            onSelectedShots={onSelectedShots}
-            getUrlBlob={getUrlBlob}
-          />
+          {/* What: Animate the active renderer with the app's spring transition.
+              Why: A keyed exit/enter makes changing gallery layouts feel deliberate instead of abrupt. */}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={`mobile-gallery-${galleryMode}`}
+              initial={{ opacity: 0, y: 10, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.985 }}
+              transition={{ type: "spring", stiffness: 220, damping: 18 }}
+              className="flex min-h-0 flex-1"
+            >
+              <GalleryController
+                site={site || ""}
+                openedShot={openedShot}
+                onOpenedShot={setOpenedShot}
+                onDeleteShot={handleDeleteShot}
+                preserveScroll={preserveScroll}
+                delSelectedShots={deleteSelectedShots}
+                downloadSelectedShots={downloadSelectedShots}
+                viewSelectedShots={viewSelectedShots}
+                selectedShots={selectedShots}
+                onSelectedShots={onSelectedShots}
+                getUrlBlob={getUrlBlob}
+              >
+                {renderGallery}
+              </GalleryController>
+            </motion.div>
+          </AnimatePresence>
         </motion.div>
       </motion.div>
 
@@ -628,27 +746,39 @@ function Shots({
             openedShot ? "border-r lg:w-[55%] lg:flex-none" : "flex-1",
           )}
         >
-          <Gallery
-            //Modifying Layout: use openedshot as trigger for how many slides are rendered -- can still be same amount.
-            //But not so for mobile, which is still the same ammount of slides, just centered instead of to the top.
-            siteShots={siteShots}
-            site={site}
-            openedShot={openedShot}
-            onOpenedShot={setOpenedShot}
-            preserveScroll={preserveScroll}
-            onDeleteShot={handleDeleteShot}
-            delSelectedShots={deleteSelectedShots}
-            downloadSelectedShots={downloadSelectedShots}
-            viewSelectedShots={viewSelectedShots}
-            selectedShots={selectedShots}
-            onSelectedShots={onSelectedShots}
-            getUrlBlob={getUrlBlob}
-          />
+          {/* What: Keep desktop rendering on the same controller and renderer selection as mobile.
+              Why: Query, selection, and shot actions stay consistent at every breakpoint. */}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={`desktop-gallery-${galleryMode}`}
+              initial={{ opacity: 0, y: 10, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.985 }}
+              transition={{ type: "spring", stiffness: 220, damping: 18 }}
+              className="flex min-h-0 flex-1"
+            >
+              <GalleryController
+                site={site}
+                openedShot={openedShot}
+                onOpenedShot={setOpenedShot}
+                preserveScroll={preserveScroll}
+                onDeleteShot={handleDeleteShot}
+                delSelectedShots={deleteSelectedShots}
+                downloadSelectedShots={downloadSelectedShots}
+                viewSelectedShots={viewSelectedShots}
+                selectedShots={selectedShots}
+                onSelectedShots={onSelectedShots}
+                getUrlBlob={getUrlBlob}
+              >
+                {renderGallery}
+              </GalleryController>
+            </motion.div>
+          </AnimatePresence>
         </motion.div>
 
         {/* Selected Viewer - Right Column */}
         <AnimatePresence>
-          {(true || openedShot) && (
+          {openedShot && (
             <motion.div
               id="SelectedViewer Container"
               initial={{ opacity: 0, x: 20 }}
@@ -661,6 +791,10 @@ function Shots({
               <SelectedViewer
                 shot={openedShot}
                 onClose={() => setOpenedShot(undefined)}
+                onPrevious={() => navigateOpenedShot(-1)}
+                onNext={() => navigateOpenedShot(1)}
+                hasPrevious={hasPreviousShot}
+                hasNext={hasNextShot}
                 getUrlBlob={getUrlBlob}
                 onDelete={handleDeleteShot}
               />

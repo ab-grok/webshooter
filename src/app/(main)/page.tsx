@@ -15,15 +15,16 @@ import {
 import { useQuerySites, useQueryUserData } from "./reactquery";
 import Shots from "@/components/Shots";
 import { usePreserveScroll } from "@/lib/usePreserveScroll";
+import type { GalleryMode } from "@/lib/galleryMode";
 import Header from "@/components/Header";
 
 export default function HomePage() {
   const [selectedSite, setSelectedSite] = useState<siteData>(); //unlogged users have no sites, if selectedSite = undefined set to visitor site/cnn.com; account for site active state
   const [refreshingSites, setRefreshingSites] = useState<string>(); //when manual loading getShots
   const [selectedShots, setSelectedShots] = useState([] as selectedShot[]); //moved from gallery -- will use in navbar for disable "download selected shots" button and also for download selectedShots
-  const [galleryMode, setGalleryMode] = useState<"Swiper" | "Masonry">(
-    "Swiper",
-  );
+  // What: Keep the active gallery mode in the page, above mode-specific components.
+  // Why: Selection and saved viewing position remain intact when a renderer unmounts.
+  const [galleryMode, setGalleryMode] = useState<GalleryMode>("swiper");
 
   //States are triggered using Math.random()
   const [deleteSelectedShots, setDeleteSelectedShots] = useState(0);
@@ -304,8 +305,11 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div className="bg-background overflow-hi flex h-screen w-screen flex-col">
-      {/* Header contains App Logo, and Navbar */}
+    <div className="bg-background overflow-hi flex h-screen w-screen min-w-0 flex-col pl-[4.5rem] md:pl-[5.75rem]">
+      {/* What: Reserve the collapsed rail's width beside the fixed menu.
+          Why: Keep gallery controls reachable on narrow screens while the menu overlays only when expanded. */}
+      {/* What: Pass the page-owned mode and setter to the navbar toggle.
+          Why: The selected renderer remains controlled from this persistent parent. */}
       <Header
         //create contextMenu for these functions in Shots > gallery
         sitesData={sitesData}
@@ -332,9 +336,12 @@ export default function HomePage() {
       />
 
       {/* Main Content */}
+      {/* What: Give Shots the same mode so it mounts SwiperGallery or MasonryGallery directly.
+          Why: Rendering decisions stay at the shared parent, not inside a mode-specific gallery. */}
       <Shots
         refresh={refreshingSites!}
         site={selectedSite?.site || ""}
+        galleryMode={galleryMode}
         preserveScroll={preserveScroll}
         deleteSelectedShots={deleteSelectedShots}
         downloadTimePeriod={downloadTimePeriod}

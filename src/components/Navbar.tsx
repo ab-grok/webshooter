@@ -1,28 +1,28 @@
+/**
+ * Changes:
+ * - Replaced the horizontal header controls with a collapsible vertical menu.
+ * - Added hover expansion, mobile tap expansion, pinning, and grouped actions.
+ * - Preserved the page-owned gallery mode and existing site, account, and utility controls.
+ */
 "use client";
 
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Camera,
   Clock,
   Download,
-  LogIn,
-  UserPlus,
-  Menu,
-  X,
-  StickyNote,
-  LayoutGrid,
   LayoutDashboard,
+  LayoutGrid,
+  LogIn,
+  Menu,
+  Pin,
+  StickyNote,
+  UserPlus,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import type {
   handleDownload,
   siteData,
@@ -30,6 +30,7 @@ import type {
   unviewedType,
   userData,
 } from "@/lib/types";
+import type { GalleryMode } from "@/lib/galleryMode";
 import SitesTab from "./SitesTab";
 import Auth from "./Auth";
 import CronScheduler from "./CronScheduler";
@@ -39,8 +40,11 @@ import Notepad from "./Notepad";
 import { cn } from "@/lib/utils";
 
 export type modalState = "S" | "L" | "C" | "";
-export type galleryMode = "Swiper" | "Masonry";
 
+/**
+ * What: Defines the shared controls and callbacks used by the vertical menu.
+ * Why: The menu requests actions while page.tsx retains ownership of gallery state.
+ */
 export interface NavbarProps {
   sitesLoading: boolean;
   sitesData: siteData[] | undefined;
@@ -61,10 +65,114 @@ export interface NavbarProps {
   onDownloadTimePeriod: (n: timePeriod) => void;
   onDeleteSelectedShots: (n: number) => void;
   onSelectedShotsViewed: (n: number) => void;
-  galleryMode: galleryMode;
-  setGalleryMode: (fn: ((p: galleryMode) => galleryMode) | galleryMode) => void;
-  showNavbar: boolean;
-  // TODO: Add userData prop when auth is implemented
+  galleryMode: GalleryMode;
+  setGalleryMode: (
+    fn: ((previous: GalleryMode) => GalleryMode) | GalleryMode,
+  ) => void;
+}
+
+/**
+ * What: Keeps menu actions aligned and named in both expanded and icon-only states.
+ * Why: One button pattern preserves keyboard and screen-reader access as labels collapse.
+ * Edge Case: A badge remains visible in the rail when its descriptive label is hidden.
+ */
+interface MenuActionProps {
+  icon: React.ReactNode;
+  label: string;
+  ariaLabel?: string;
+  expanded: boolean;
+  onClick: () => void;
+  badge?: number;
+  disabled?: boolean;
+  pressed?: boolean;
+}
+
+function MenuAction({
+  icon,
+  label,
+  ariaLabel,
+  expanded,
+  onClick,
+  badge,
+  disabled = false,
+  pressed,
+}: MenuActionProps) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={ariaLabel ?? label}
+      aria-pressed={pressed}
+      title={expanded ? undefined : label}
+      className={cn(
+        "menubar-item text-muted-foreground hover:text-foreground relative h-11 w-full rounded-xl",
+        expanded ? "justify-start gap-3 px-3" : "justify-center px-0",
+      )}
+    >
+      <span className="flex size-5 shrink-0 items-center justify-center">
+        {icon}
+      </span>
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.span
+            initial={{ opacity: 0, x: -5 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -5 }}
+            transition={{ duration: 0.14 }}
+            className="min-w-0 flex-1 truncate text-left"
+          >
+            {label}
+          </motion.span>
+        )}
+      </AnimatePresence>
+      {badge !== undefined && !expanded && (
+        <span className="bg-primary text-primary-foreground absolute top-0 right-0 flex min-h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-semibold">
+          {badge > 99 ? "99+" : badge}
+        </span>
+      )}
+      {badge !== undefined && expanded && (
+        <span className="bg-primary/15 text-primary ml-auto rounded-full px-2 py-0.5 text-[10px] font-semibold">
+          {badge}
+        </span>
+      )}
+    </Button>
+  );
+}
+
+/**
+ * What: Labels each menu section when expanded and separates sections in the icon rail.
+ * Why: Keep navigation groups scannable without spending rail width on hidden text.
+ */
+function MenuSectionHeading({
+  label,
+  expanded,
+}: {
+  label: string;
+  expanded: boolean;
+}) {
+  return (
+    <div className="flex h-7 items-center px-3">
+      {expanded ? (
+        <motion.span
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="text-muted-foreground text-[10px] font-semibold tracking-[0.16em] uppercase"
+        >
+          {label}
+        </motion.span>
+      ) : (
+        <span
+          className="bg-border/70 mx-auto h-px w-8"
+          aria-hidden="true"
+          title={label}
+        />
+      )}
+    </div>
+  );
 }
 
 function Navbar({
@@ -72,255 +180,339 @@ function Navbar({
   currId,
   userData,
   allSitesUnvieweds,
-  localUnviewed, //shotIds[]
   selectedSite,
   sitesLoading,
   onAddSite,
   onSelectSite,
   setSelectedShots,
-  onDownloadCurrShotAndAfter,
-  onDownloadCurrShotAndBefore,
-  onDownloadSelectedShots,
   onDownloadUnviewedBeforeCurr,
-  onDownloadUnviewedAfterCurr,
-  onDownloadTimePeriod,
-  onDeleteSelectedShots,
-  onSelectedShotsViewed,
   galleryMode,
   setGalleryMode,
-  showNavbar,
 }: NavbarProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isPinned, setIsPinned] = useState(false);
+  const [isPointerOver, setIsPointerOver] = useState(false);
   const [userControlsOpen, setUserControlsOpen] = useState(false);
-  // Controls open/close visibility of the Notepad drawer from desktop and mobile Navbar toggles.
   const [notepadOpen, setNotepadOpen] = useState(false);
   const [modalState, setModalState] = useState<modalState>("");
   const [siteData, setSiteData] = useState<siteData>();
-  const [resetForm, setResetForm] = useState(0); // set to true after scheduling cron on sign up
+  const [resetForm, setResetForm] = useState(0);
 
-  const navbarRef = useRef<HTMLDivElement>(null);
+  const isExpanded =
+    !notepadOpen &&
+    !userControlsOpen &&
+    (isPinned || isPointerOver || isMobileMenuOpen);
 
-  // Create button for Clear Shots that is only active when shots are selected."S
-  // set all selectedShots to null
   const clearSelectedShots = useCallback(() => {
     setSelectedShots([]);
-  }, []);
+    setIsMobileMenuOpen(false);
+  }, [setSelectedShots]);
 
-  //recomputes per site or allUnviewed.unvieweds change -- useMemo prevents irrelevant recomputes from component rerenders and other allUnviewed changes
-  const selectedSiteUnviewed = useMemo(() => {
-    return allSitesUnvieweds.find((s) => s.site == selectedSite?.site);
-  }, [selectedSite?.site, allSitesUnvieweds]);
+  const selectedSiteUnviewed = useMemo(
+    () => allSitesUnvieweds.find((site) => site.site === selectedSite?.site),
+    [allSitesUnvieweds, selectedSite?.site],
+  );
 
-  //number of unviewd shots in db from curren selection.
   const dbUnviewedCurrAndBefore = useMemo(() => {
-    const curr = (currId?.last || 0) + 1;
-    return selectedSiteUnviewed?.unvieweds.filter((u) => u < curr).length || 0;
-  }, [selectedSiteUnviewed]);
+    const currentId = (currId?.last || 0) + 1;
+    return (
+      selectedSiteUnviewed?.unvieweds.filter((id) => id < currentId).length || 0
+    );
+  }, [currId?.last, selectedSiteUnviewed]);
 
-  // number of unviewd shots in db after current selection.
-  const dbUnviewedCurrAndAfter = useMemo(() => {
-    const curr = (currId?.first || 0) - 1;
-    return selectedSiteUnviewed?.unvieweds.filter((u) => u > curr).length || 0;
-  }, [selectedSiteUnviewed]);
-
-  //number of unviewd shots after current selection in local render.
-  const localUnviewedCurrAndAfter = useMemo(() => {
-    const curr = (currId?.first || 1) - 1;
-
-    return localUnviewed?.filter((u) => u > curr)?.length || 0;
-  }, [localUnviewed]);
-
-  //number of unviewd shots before current selection in local render.
-  const localUnviewedCurrAndBefore = useMemo(() => {
-    const curr = (currId?.last || 0) + 1;
-    return localUnviewed?.filter((u) => u < curr)?.length || 0;
-  }, [localUnviewed]);
-
+  const hasSelection =
+    currId?.first !== undefined || currId?.last !== undefined;
   const isAuthenticated = Boolean(
     userData?.user && userData.user !== "Visitor",
   );
 
-  function handleGallerySwitch() {
-    setGalleryMode((p) => (p == "Swiper" ? "Masonry" : "Swiper"));
+  const handleGallerySwitch = useCallback(() => {
+    setGalleryMode((previous) =>
+      previous === "swiper" ? "masonry" : "swiper",
+    );
+    setIsMobileMenuOpen(false);
+  }, [setGalleryMode]);
 
-    //Masonry <-> Swiper switch logic
-  }
+  const handlePinToggle = useCallback(() => {
+    const nextPinned = !isPinned;
+    setIsPinned(nextPinned);
+    if (!nextPinned) setIsMobileMenuOpen(false);
+  }, [isPinned]);
+
+  const handlePointerEnter = (event: React.PointerEvent<HTMLElement>) => {
+    if (event.pointerType === "mouse") setIsPointerOver(true);
+  };
+
+  const handlePointerLeave = (event: React.PointerEvent<HTMLElement>) => {
+    if (event.pointerType === "mouse") setIsPointerOver(false);
+  };
+
+  const openScheduler = () => {
+    setModalState((previous) => (previous !== "C" ? "C" : ""));
+    setIsMobileMenuOpen(false);
+  };
+
+  const openLogin = () => {
+    setModalState((previous) => (previous !== "L" ? "L" : ""));
+    setIsMobileMenuOpen(false);
+  };
+
+  const openSignup = () => {
+    setModalState((previous) => (previous !== "S" ? "S" : ""));
+    setIsMobileMenuOpen(false);
+  };
+
+  const toggleNotepad = () => {
+    setNotepadOpen((previous) => !previous);
+    setIsMobileMenuOpen(false);
+  };
 
   return (
-    <AnimatePresence mode="wait">
-      <motion.div
-        ref={navbarRef}
-        className="border-border/50 bg-gradient-accent rounded-full shadow-lg backdrop-blur-md"
-        initial={{ y: -20 }}
-        animate={showNavbar ? { opacity: 1, y: 0 } : { opacity: 0.5, y: -20 }}
-        exit={{ y: -20 }}
-        transition={{
-          type: "spring",
-          stiffness: 100,
-          damping: 15,
-          duration: 2,
-        }}
+    <>
+      <motion.nav
+        aria-label="Main navigation"
+        initial={false}
+        animate={{ width: isExpanded ? 272 : 64 }}
+        transition={{ type: "spring", stiffness: 280, damping: 28 }}
+        onPointerEnter={handlePointerEnter}
+        onPointerLeave={handlePointerLeave}
+        className="h-full max-h-full min-h-0"
       >
-        {/* Floating card that switches between Scheduler, Sign up, and Log in states */}
-        <AnimatePresence>
-          {modalState && (
-            <motion.div
-              // This component runs onDisiss on click out;
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ ...timing, damping: 10 }}
-              layout
+        <div className="border-border/60 bg-surface-overlay/90 text-foreground flex h-full min-h-0 flex-col overflow-hidden rounded-[1.75rem] border p-2 shadow-2xl backdrop-blur-2xl">
+          <div
+            className={cn(
+              "flex h-12 shrink-0 items-center gap-3 px-1",
+              isExpanded ? "justify-between" : "justify-center",
+            )}
+          >
+            <Link
+              href="/"
+              aria-label="WebShooter home"
+              title={isExpanded ? undefined : "WebShooter"}
               className={cn(
-                "glass-elevated absolute top-20 left-1/2 z-50 -translate-x-1/2 rounded-4xl",
-                modalState == "L"
-                  ? "lg:left-300"
-                  : modalState == "S"
-                    ? "lg:left-320"
-                    : "lg:left-200",
+                "focus-visible:ring-primary flex min-w-0 items-center gap-3 rounded-xl outline-none focus-visible:ring-2",
+                isExpanded ? "flex-1" : "justify-center",
               )}
             >
-              {modalState == "S" || modalState == "L" ? (
-                <Auth
-                  signUp={modalState == "S"}
-                  logIn={modalState == "L"}
-                  onSuccess={() => setModalState("")}
+              <span className="bg-primary/10 flex size-9 shrink-0 items-center justify-center rounded-xl">
+                <Image
+                  src="/webshooter.png"
+                  width={32}
+                  height={32}
+                  alt=""
+                  priority
+                  className="size-8 object-contain"
                 />
-              ) : (
-                modalState == "C" && (
-                  <CronScheduler
-                    userData={userData}
-                    siteData={siteData}
-                    resetForm={resetForm}
-                    setSiteData={setSiteData}
-                    setResetForm={setResetForm}
-                    setModalState={setModalState}
-                  />
-                )
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-        <div className="mx-auto flex h-16 w-full max-w-7xl cursor-pointer items-center justify-between px-4 select-none">
-          {/* Desktop Navigation */}
-          <div className="hidden items-center gap-4 md:flex">
-            {/* Gallery Mode Toggle Button - First position */}
+              </span>
+              <AnimatePresence initial={false}>
+                {isExpanded && (
+                  <motion.span
+                    initial={{ opacity: 0, x: -5 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -5 }}
+                    transition={{ duration: 0.14 }}
+                    className="truncate text-sm font-semibold tracking-tight"
+                  >
+                    WebShooter
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </Link>
+
             <Button
+              type="button"
               variant="ghost"
-              size="sm"
-              onClick={handleGallerySwitch}
-              className="animated-conic-border gap-2 px-3 py-1.5 transition-all duration-300"
+              size="icon"
+              onClick={() => setIsMobileMenuOpen((previous) => !previous)}
+              aria-label={isMobileMenuOpen ? "Collapse menu" : "Expand menu"}
+              aria-expanded={isMobileMenuOpen}
+              className="menubar-item size-9 shrink-0 md:hidden"
             >
-              {galleryMode === "Swiper" ? (
-                <>
-                  <LayoutDashboard className="mr-1 h-4 w-4" />
-                  <span className="text-sm font-medium">Swiper</span>
-                </>
+              {isMobileMenuOpen ? (
+                <X className="size-4" />
               ) : (
-                <>
-                  <LayoutGrid className="mr-1 h-4 w-4" />
-                  <span className="text-sm font-medium">Masonry</span>
-                </>
+                <Menu className="size-4" />
               )}
             </Button>
-            {/* Site Switcher */}
-            <SitesTab
-              sitesData={sitesData}
-              selectedSite={selectedSite}
-              onSelectSite={onSelectSite}
-              allSitesUnvieweds={allSitesUnvieweds}
-              sitesLoading={sitesLoading}
-              selectedSiteUnviewed={selectedSiteUnviewed}
-              onAddNew={onAddSite}
-            />
-            {/* Quick Actions */}
-            <Button
-              variant="ghost"
-              size="sm"
-              asChild
-              onClick={() => setModalState((m) => (m != "C" ? "C" : ""))}
-              className="hoverButtonBox gap-2"
-            >
-              <p>
-                <Clock className="h-4 w-4" />
-                <span>Scheduler</span>
-              </p>
-            </Button>
-            {/* Notepad drawer toggle button: opens/closes the user's autosaving Notepad */}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setNotepadOpen((prev) => !prev)}
-              aria-expanded={notepadOpen}
-              className="hoverButtonBox gap-2"
-            >
-              <StickyNote className="h-4 w-4" />
-              <span>Notepad</span>
-            </Button>
-            {/* use DropDownMenu: Download Db shots > `23 shots after current` ; `34 shots before current`  */}
-            {(dbUnviewedCurrAndBefore || 0) > 0 && (
-              <Button
-                // variant="glass-primary"
-                size="sm"
-                onClick={() =>
-                  onDownloadUnviewedBeforeCurr({ unique: Date.now() })
-                }
-                className="gap-2"
-              >
-                <Download className="h-4 w-4" />
-                <span>
-                  Download{" "}
-                  <span className="h-fit w-fit rounded-full bg-red-500 p-1 shadow-sm">
-                    {" "}
-                    {dbUnviewedCurrAndBefore}
-                  </span>{" "}
-                  db unviewed shots
-                </span>
-              </Button>
-            )}
-            {/* set download buttons */}
-            {/* Auth Buttons */}
-            {!isAuthenticated && (
-              <div className="flex items-center gap-2">
-                <Button
-                  onClick={() => {
-                    console.log("Log in clicked; modalState: ", modalState);
-                    setModalState((m) => (m != "L" ? "L" : ""));
+          </div>
+
+          <div className="bg-border/50 my-2 h-px shrink-0" />
+
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-1 pb-2">
+            <section aria-label="Gallery">
+              <MenuSectionHeading label="Gallery" expanded={isExpanded} />
+              <div className="space-y-1">
+                <MenuAction
+                  icon={
+                    galleryMode === "swiper" ? (
+                      <LayoutDashboard className="size-4" />
+                    ) : (
+                      <LayoutGrid className="size-4" />
+                    )
+                  }
+                  label={galleryMode === "swiper" ? "Swiper" : "Masonry"}
+                  ariaLabel={`Gallery mode is ${galleryMode}; switch to ${galleryMode === "swiper" ? "masonry" : "swiper"}`}
+                  expanded={isExpanded}
+                  onClick={handleGallerySwitch}
+                  pressed={galleryMode === "masonry"}
+                />
+                <SitesTab
+                  sitesData={sitesData}
+                  selectedSite={selectedSite}
+                  onSelectSite={(site) => {
+                    onSelectSite(site);
+                    setIsMobileMenuOpen(false);
                   }}
-                  variant="default"
-                  size="sm"
-                  className="gap-2"
-                >
-                  <LogIn className="h-4 w-4" />
-                  <span>Log in</span>
-                </Button>
-                <Button
-                  // variant="neon-accent"
-                  size="sm"
-                  onClick={() => setModalState((m) => (m != "S" ? "S" : ""))}
-                  className="gap-2"
-                >
-                  <UserPlus className="h-4 w-4" />
-                  <span>Sign up</span>
-                </Button>
+                  allSitesUnvieweds={allSitesUnvieweds}
+                  sitesLoading={sitesLoading}
+                  selectedSiteUnviewed={selectedSiteUnviewed}
+                  onAddNew={() => {
+                    onAddSite();
+                    setIsMobileMenuOpen(false);
+                  }}
+                  compact={!isExpanded}
+                />
               </div>
-            )}
-            {/* UserControlsOverlay */}
-            <UserControlsOverlay
-              open={userControlsOpen}
-              onOpenChange={setUserControlsOpen}
-              userData={userData}
-            />
-            {/* Controlled Notepad drawer sharing Navbar toggle state */}
-            <Notepad
-              open={notepadOpen}
-              onOpenChange={setNotepadOpen}
-              userData={userData}
+            </section>
+
+            <section aria-label="Shots">
+              <MenuSectionHeading label="Shots" expanded={isExpanded} />
+              <div className="space-y-1">
+                <MenuAction
+                  icon={<X className="size-4" />}
+                  label="Clear selection"
+                  expanded={isExpanded}
+                  onClick={clearSelectedShots}
+                  disabled={!hasSelection}
+                />
+                {dbUnviewedCurrAndBefore > 0 && (
+                  <MenuAction
+                    icon={<Download className="size-4" />}
+                    label="Download database unviewed shots"
+                    expanded={isExpanded}
+                    onClick={() => {
+                      onDownloadUnviewedBeforeCurr({ unique: Date.now() });
+                      setIsMobileMenuOpen(false);
+                    }}
+                    badge={dbUnviewedCurrAndBefore}
+                  />
+                )}
+              </div>
+            </section>
+
+            <section aria-label="Tools">
+              <MenuSectionHeading label="Tools" expanded={isExpanded} />
+              <div className="space-y-1">
+                <MenuAction
+                  icon={<Clock className="size-4" />}
+                  label="Scheduler"
+                  expanded={isExpanded}
+                  onClick={openScheduler}
+                />
+                <MenuAction
+                  icon={<StickyNote className="size-4" />}
+                  label="Notepad"
+                  expanded={isExpanded}
+                  onClick={toggleNotepad}
+                  pressed={notepadOpen}
+                />
+              </div>
+            </section>
+
+            <section aria-label="Account">
+              <MenuSectionHeading label="Account" expanded={isExpanded} />
+              {!isAuthenticated && (
+                <div className="space-y-1">
+                  <MenuAction
+                    icon={<LogIn className="size-4" />}
+                    label="Log in"
+                    expanded={isExpanded}
+                    onClick={openLogin}
+                  />
+                  <MenuAction
+                    icon={<UserPlus className="size-4" />}
+                    label="Sign up"
+                    expanded={isExpanded}
+                    onClick={openSignup}
+                  />
+                </div>
+              )}
+              <div
+                className={cn(
+                  "menu-account mt-1 flex min-h-11 items-center gap-3 rounded-xl px-1",
+                  isExpanded ? "justify-start px-2" : "justify-center",
+                )}
+              >
+                <UserControlsOverlay
+                  open={userControlsOpen}
+                  onOpenChange={setUserControlsOpen}
+                  userData={userData}
+                />
+                {isExpanded && (
+                  <span className="text-muted-foreground text-sm">
+                    User controls
+                  </span>
+                )}
+              </div>
+            </section>
+          </div>
+
+          <div className="border-border/50 mt-auto shrink-0 border-t pt-2">
+            <MenuAction
+              icon={
+                <Pin
+                  className={cn(
+                    "size-4 transition-transform",
+                    isPinned && "text-primary rotate-45",
+                  )}
+                />
+              }
+              label={isPinned ? "Unlock menu" : "Lock menu"}
+              ariaLabel={isPinned ? "Unlock menu" : "Lock menu"}
+              expanded={isExpanded}
+              onClick={handlePinToggle}
+              pressed={isPinned}
             />
           </div>
         </div>
-      </motion.div>
-    </AnimatePresence>
+      </motion.nav>
+
+      <AnimatePresence>
+        {modalState && (
+          <motion.div
+            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.98 }}
+            transition={{ ...timing, damping: 18 }}
+            layout
+            className="glass-elevated fixed top-1/2 left-1/2 z-[70] max-h-[calc(100dvh-2rem)] w-[min(92vw,48rem)] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-4xl"
+          >
+            {modalState === "S" || modalState === "L" ? (
+              <Auth
+                signUp={modalState === "S"}
+                logIn={modalState === "L"}
+                onSuccess={() => setModalState("")}
+              />
+            ) : (
+              <CronScheduler
+                userData={userData}
+                siteData={siteData}
+                resetForm={resetForm}
+                setSiteData={setSiteData}
+                setResetForm={setResetForm}
+                setModalState={setModalState}
+              />
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <Notepad
+        open={notepadOpen}
+        onOpenChange={setNotepadOpen}
+        userData={userData}
+      />
+    </>
   );
 }
 

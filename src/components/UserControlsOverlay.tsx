@@ -9,6 +9,7 @@
  * - Phase 9.3: Replaced glass/glass-accent/glass-secondary/glass-destructive button variants
  * - Phase 9.3: Updated deletion banner to use surface-card with destructive border
  * - Phase 9.3: Reduced glow spreads on buttons (removed wide glow from destructive actions)
+ * - Anchored the spring-animated account sheet beside the menu rail and prevented hover-ring clipping
  */
 
 // Changes:
@@ -261,10 +262,21 @@ function UserControlsOverlay({
       </SheetTrigger>
 
       <SheetContent
+        side="left"
+        motionPreset="spring"
+        overlayClassName="!left-[4.75rem] z-40 bg-black/25 backdrop-blur-[1px]"
+        style={{
+          left: "4.75rem",
+          top: "0.75rem",
+          bottom: "0.75rem",
+          height: "calc(100dvh - 1.5rem)",
+          width: "min(25rem, calc(100vw - 5.5rem))",
+          maxWidth: "none",
+        }}
         // What: Use surface-sheet for SheetContent (middle elevation)
-        // Why: Distinct from Navbar (surface-base) and modals (surface-popover)
+        // Why: Keep account controls adjacent to the MenuBar instead of opening across it.
         // Reasoning: Phase 9.3 - surface hierarchy: base < sheet < popover < overlay
-        className="border-border surface-sheet flex w-[350px] flex-col p-0 sm:w-[400px]"
+        className="border-border surface-sheet z-40 flex flex-col rounded-[1.5rem] p-0"
       >
         {/* Persistent Deletion Warning Banner */}
         {isDeletionPending && (
@@ -352,7 +364,10 @@ function UserControlsOverlay({
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-hidden">
+        {/* What: Keep account content scrollable without clipping focus and hover rings.
+            Why: Full-width actions need a small safe inset while tab content animates.
+            Edge Case: Long account or notification content still scrolls within the bounded sheet. */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1">
           <AnimatePresence mode="wait">
             {activeTab === "account" ? (
               <motion.div

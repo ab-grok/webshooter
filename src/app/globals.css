@@ -79,7 +79,9 @@
 
   /* ---- Destructive (Alert Red) ---- */
   --destructive: oklch(0.58 0.24 25);
-  --destructive-foreground: oklch(0.98 0.005 25);
+  /* What: Use white foreground text on destructive red surfaces.
+     Why: Maintain readable contrast for destructive buttons in light mode. */
+  --destructive-foreground: #fff;
   --destructive-muted: oklch(0.92 0.05 25);
   --destructive-subtle: oklch(0.95 0.025 25);
   --destructive-glow: oklch(0.58 0.24 25 / 0.35);
@@ -205,7 +207,9 @@
 
   /* ---- Destructive (Alert Red) ---- */
   --destructive: oklch(0.62 0.25 25);
-  --destructive-foreground: oklch(0.98 0.005 25);
+  /* What: Use white foreground text on destructive red surfaces.
+     Why: Maintain readable contrast for destructive buttons in dark mode. */
+  --destructive-foreground: #fff;
   --destructive-muted: oklch(0.15 0.07 25);
   --destructive-subtle: oklch(0.1 0.04 25);
   --destructive-glow: oklch(0.62 0.25 25 / 0.4);
@@ -394,6 +398,14 @@
   --glow-medium: var(--glow-medium);
   --glow-strong: var(--glow-strong);
   --glow-inset: var(--glow-inset);
+}
+
+/* What: Register the angle that animated conic borders rotate.
+   Why: Animating an angle rotates the border gradient instead of sliding its background. */
+@property --gradient-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
 }
 
 /* ============================================================================
@@ -678,10 +690,35 @@
       var(--glow-subtle) var(--destructive-glow);
   }
 
+  /* What: Draw the selected shot's border as a rotating conic-gradient ring.
+     Why: Keep the card surface static while the gradient itself rotates around its edge. */
+  .shot-card-selected {
+    border: 1px solid transparent;
+    background:
+      linear-gradient(145deg, var(--surface-card), var(--surface-base))
+        padding-box,
+      conic-gradient(
+          from var(--gradient-angle),
+          var(--primary),
+          var(--secondary),
+          var(--accent),
+          var(--primary)
+        )
+        border-box;
+    animation: rotate-conic-border 4.5s linear infinite;
+  }
+
+  @keyframes rotate-conic-border {
+    to {
+      --gradient-angle: 1turn;
+    }
+  }
+
   /* ---- Border Glow (Subtle) ---- */
 
   .border-glow {
     position: relative;
+    isolation: isolate;
     border-radius: var(--radius);
   }
 
@@ -690,22 +727,17 @@
     position: absolute;
     inset: -1px;
     border-radius: inherit;
-    background: var(--gradient-border);
-    background-size: 300% 300%;
-    animation: border-flow 8s ease infinite;
+    background: conic-gradient(
+      from var(--gradient-angle),
+      var(--primary),
+      var(--secondary),
+      var(--accent),
+      var(--primary)
+    );
+    animation: rotate-conic-border 8s linear infinite;
     z-index: -1;
     opacity: 0.4;
     filter: blur(2px);
-  }
-
-  @keyframes border-flow {
-    0%,
-    100% {
-      background-position: 0% 50%;
-    }
-    50% {
-      background-position: 100% 50%;
-    }
   }
 
   /* ---- Subtle Glow Utilities ---- */
@@ -786,130 +818,115 @@
     box-shadow: var(--glow-inset) var(--secondary-glow);
   }
 
-  /* ---- Animated Glow Pulse (Subtle) ---- */
-
-  @keyframes glow-pulse {
+  /* What: Animate only the shadow for each breathing glow utility.
+     Why: Cards retain their dimensions, borders, and opacity while the glow pulses. */
+  @keyframes glow-pulse-primary {
     0%,
     100% {
-      opacity: 0.5;
+      box-shadow: 0 0 10px 0 var(--primary-glow);
     }
     50% {
-      opacity: 0.8;
+      box-shadow: 0 0 26px 5px var(--primary-glow);
+    }
+  }
+
+  @keyframes glow-pulse-secondary {
+    0%,
+    100% {
+      box-shadow: 0 0 10px 0 var(--secondary-glow);
+    }
+    50% {
+      box-shadow: 0 0 26px 5px var(--secondary-glow);
+    }
+  }
+
+  @keyframes glow-pulse-accent {
+    0%,
+    100% {
+      box-shadow: 0 0 10px 0 var(--accent-glow);
+    }
+    50% {
+      box-shadow: 0 0 26px 5px var(--accent-glow);
     }
   }
 
   .glow-pulse-primary {
-    animation: glow-pulse 3s ease-in-out infinite;
-    box-shadow: var(--glow-medium) var(--primary-glow);
+    animation: glow-pulse-primary 2.8s ease-in-out infinite;
   }
 
   .glow-pulse-secondary {
-    animation: glow-pulse 3s ease-in-out infinite;
-    box-shadow: var(--glow-medium) var(--secondary-glow);
+    animation: glow-pulse-secondary 2.8s ease-in-out infinite;
   }
 
   .glow-pulse-accent {
-    animation: glow-pulse 3s ease-in-out infinite;
-    box-shadow: var(--glow-medium) var(--accent-glow);
+    animation: glow-pulse-accent 2.8s ease-in-out infinite;
+  }
+
+  /* What: Add a breathing primary glow to actionable menu rows while hovered.
+     Why: Give the vertical navigation tactile feedback without changing its size or border. */
+  .menubar-item:hover:not(:disabled),
+  .menu-account:hover {
+    animation: glow-pulse-primary 2.6s ease-in-out infinite;
+  }
+
+  /* What: Run both animations when an open shot is also selected.
+     Why: A single animation declaration on both utility classes would otherwise override one effect. */
+  .shot-card-selected.glow-pulse-primary {
+    animation:
+      rotate-conic-border 4.5s linear infinite,
+      glow-pulse-primary 2.8s ease-in-out infinite;
   }
 
   /* ============================================================================
      UTILITIES — Animated Conic Gradient Border (Rotating Border Glow)
      ============================================================================ */
 
-  /* Animated conic gradient border - base class */
-  .animated-conic-border {
-    position: relative;
-    border-radius: var(--radius);
-    background: var(--surface-card);
-    border: 1px solid transparent;
-  }
-
-  .animated-conic-border::before {
-    content: "";
-    position: absolute;
-    inset: -2px;
-    border-radius: calc(var(--radius) + 2px);
-    background: var(--gradient-border);
-    background-size: 300% 300%;
-    animation: conic-rotate 6s linear infinite;
-    z-index: -1;
-    opacity: 0.3;
-    filter: blur(4px);
-    transition:
-      opacity var(--transition-base),
-      filter var(--transition-base);
-  }
-
-  .animated-conic-border::after {
-    content: "";
-    position: absolute;
-    inset: -1px;
-    /* Adjusting Border radius may be irrelevant -- Animation should have the conic gradient spinning behind the element
-    -  as a -- as a shadow or slightly larger element whose permeters spread wider than the original element  */
-    border-radius: calc(var(--radius) + 1px);
-    background: var(--gradient-border);
-    background-size: 300% 300%;
-    animation: conic-rotate 6s linear infinite;
-    z-index: -1;
-    opacity: 0.4;
-    transition: opacity var(--transition-base);
-  }
-
-  /* Hover state - full opacity glow */
-  .animated-conic-border:hover::before {
-    opacity: 0.6;
-    filter: blur(8px);
-  }
-
-  .animated-conic-border:hover::after {
-    opacity: 0.4;
-  }
-
-  @keyframes conic-rotate {
-    0% {
-      background-position: 0% 50%;
-    }
-    100% {
-      background-position: 300% 50%;
-    }
-  }
-
-  /* Variant for buttons with padding preserved */
+  /* What: Animate conic-gradient borders by rotating their registered angle.
+     Why: Background-position does not rotate conic gradients and made the previous effect ineffective. */
+  .animated-conic-border,
   .animated-conic-border-btn {
     position: relative;
+    isolation: isolate;
     border-radius: var(--radius);
-    background: var(--surface-card);
-    overflow: hidden;
+    border: 1px solid transparent;
+    background:
+      linear-gradient(var(--surface-card), var(--surface-card)) padding-box,
+      conic-gradient(
+          from var(--gradient-angle),
+          var(--primary),
+          var(--secondary),
+          var(--accent),
+          var(--primary)
+        )
+        border-box;
+    animation: rotate-conic-border 6s linear infinite;
   }
 
+  .animated-conic-border::before,
   .animated-conic-border-btn::before {
     content: "";
     position: absolute;
-    inset: -2px;
-    border-radius: calc(var(--radius) + 2px);
-    background: var(--gradient-border);
-    background-size: 300% 300%;
-    animation: conic-rotate 6s linear infinite;
+    inset: -1px;
+    border-radius: inherit;
+    background: conic-gradient(
+      from var(--gradient-angle),
+      var(--primary),
+      var(--secondary),
+      var(--accent),
+      var(--primary)
+    );
     z-index: -1;
-    opacity: 0.25;
+    opacity: 0.22;
     filter: blur(4px);
+    animation: rotate-conic-border 6s linear infinite;
     transition:
       opacity var(--transition-base),
       filter var(--transition-base);
   }
 
-  .animated-conic-border-btn::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: var(--radius);
-    background: var(--surface-card);
-    z-index: -1;
-  }
-
+  .animated-conic-border:hover::before,
   .animated-conic-border-btn:hover::before {
-    opacity: 0.55;
+    opacity: 0.6;
     filter: blur(8px);
   }
 
@@ -961,17 +978,25 @@
 
   .neon-gradient-border {
     position: relative;
+    isolation: isolate;
     border-radius: var(--radius);
   }
 
+  /* What: Rotate the neon border's conic gradient rather than shifting its background image.
+     Why: Conic gradients do not produce the intended angular motion via background-position. */
   .neon-gradient-border::before {
     content: "";
     position: absolute;
     inset: -1px;
     border-radius: inherit;
-    background: var(--gradient-border);
-    background-size: 300% 300%;
-    animation: neon-gradient-shift 6s ease infinite;
+    background: conic-gradient(
+      from var(--gradient-angle),
+      var(--primary),
+      var(--secondary),
+      var(--accent),
+      var(--primary)
+    );
+    animation: rotate-conic-border 6s linear infinite;
     z-index: -1;
     opacity: 0.35;
     filter: blur(3px);
@@ -1021,18 +1046,5 @@
   }
   .font-extrabold {
     font-weight: 800;
-  }
-
-  /* ============================================================================
-     UTILITIES — Card Tilt
-     ============================================================================ */
-
-  .card-tilt {
-    transform-style: preserve-3d;
-    transition: transform var(--transition-spring);
-  }
-
-  .card-tilt:hover {
-    transform: perspective(1000px) rotateX(2deg) rotateY(-2deg) scale(1.02);
   }
 }

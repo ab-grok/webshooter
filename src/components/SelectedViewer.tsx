@@ -1,5 +1,13 @@
-// components/SelectedViewer.tsx
+/**
+ * Changes:
+ * - Added previous/next shot controls while retaining zoom, pan, fullscreen, HTML, and delete actions.
+ * - Made the selected shot required so callers only mount the viewer for an opened shot.
+ * - Reset and reload the HTML preview when navigation changes the selected shot.
+ * - Keep pan listeners synchronized with the current zoom level.
+ */
 "use client";
+
+// components/SelectedViewer.tsx
 
 import React, {
   useState,
@@ -23,6 +31,8 @@ import {
   ImageIcon,
   Delete,
   Loader,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -38,9 +48,17 @@ import type {
 import { useDownloader } from "@/lib/downloader";
 import { useErrContext } from "@/app/(main)/ErrContext";
 
+/**
+ * What: Defines the selected-shot content and navigation actions.
+ * Why: Requiring a shot prevents the viewer from rendering an empty placeholder on mount.
+ */
 interface SelectedViewerProps {
-  shot: shotData | undefined;
-  onClose?: () => void;
+  shot: shotData;
+  onClose: () => void;
+  onPrevious: () => void;
+  onNext: () => void;
+  hasPrevious: boolean;
+  hasNext: boolean;
   onDelete: ({ ids }: delShotType) => void;
   getUrlBlob: ({ key, date, isHtml }: getUrlBlob) => dCacheReturn;
 }
@@ -53,6 +71,10 @@ type cursorPos = {
 function SelectedViewer({
   shot,
   onClose,
+  onPrevious,
+  onNext,
+  hasPrevious,
+  hasNext,
   getUrlBlob,
   onDelete,
 }: SelectedViewerProps) {
@@ -67,24 +89,6 @@ function SelectedViewer({
   const { download, openInNewTab } = useDownloader();
   const [mouseOffset, setMouseOffset] = useState<cursorPos | null>(null);
   const mouseInit = useRef({ x: 0, y: 0 });
-
-  //trackts cursor position for zoom dragging
-  useEffect(() => {
-    if (!imageRef.current) return;
-
-    //listener set on component so the pan must start from there not outside.
-    imageRef.current.addEventListener("mousedown", onMouseDown);
-    imageRef.current.addEventListener("touchstart", onMouseDown);
-
-    return () => {
-      imageRef.current?.removeEventListener("mousedown", onMouseDown);
-      imageRef.current?.removeEventListener("touchstart", onMouseDown);
-      document.removeEventListener("mousemove", onMouseMove);
-      document.removeEventListener("touchmove", onMouseMove);
-      document.removeEventListener("mouseup", onMouseUp);
-      document.removeEventListener("touchend", onMouseUp);
-    };
-  }, []);
 
   //sets event listeners for cursor move and mouseup
   const onMouseDown = useCallback(
@@ -141,10 +145,35 @@ function SelectedViewer({
     document.removeEventListener("touchend", onMouseUp);
   }, []);
 
+  // What: Attach pan handlers to the current image and remove document listeners on cleanup.
+  // Why: The mouse-down handler must see the latest zoom state to enable dragging after zoom-in.
+  // Edge Case: Capture the image node so cleanup still targets it if the viewer unmounts.
+  useEffect(() => {
+    const image = imageRef.current;
+    if (!image) return;
+
+    image.addEventListener("mousedown", onMouseDown);
+    image.addEventListener("touchstart", onMouseDown);
+
+    return () => {
+      image.removeEventListener("mousedown", onMouseDown);
+      image.removeEventListener("touchstart", onMouseDown);
+      document.removeEventListener("mousemove", onMouseMove);
+      document.removeEventListener("touchmove", onMouseMove);
+      document.removeEventListener("mouseup", onMouseUp);
+      document.removeEventListener("touchend", onMouseUp);
+    };
+  }, [onMouseDown, onMouseMove, onMouseUp]);
+
+  // What: Reset shot-specific display state when navigation opens a different shot.
+  // Why: Zoom and the HTML tab belong to the previously viewed image, not the next one.
+  // Edge Case: Key by ID so an unrelated query refresh of the same shot does not reset zoom.
   useEffect(() => {
     setZoom(1);
     setActiveTab("image");
-  }, [shot]);
+    setHtml("");
+    setCopied(false);
+  }, [shot.id]);
 
   useEffect(() => {
     if (containerRef.current) containerRef.current.focus();
@@ -200,14 +229,6 @@ function SelectedViewer({
     };
   }, []);
 
-  //Retrieve Html when the user clicks on the html tab
-  useEffect(() => {
-    if (html || activeTab != "html") return;
-    (async () => {
-      setHtml(await getHtml());
-    })();
-  }, [activeTab]);
-
   const handleDownload = useCallback(async () => {
     try {
       if (!shot) throw new Error("Shot is undefined!");
@@ -226,9 +247,12 @@ function SelectedViewer({
   }, [shot]);
 
   const getHtml = useCallback(async () => {
-    if (!shot) return "";
-    const prop: any = { url: shot.htmlUrl, key: shot.htmlKey, date: shot.date };
-    prop["isHtml"] = true;
+    const prop = {
+      url: shot.htmlUrl,
+      key: shot.htmlKey,
+      date: shot.date,
+      isHtml: true,
+    };
 
     const file = await getUrlBlob(prop);
     if (!file) {
@@ -238,6 +262,29 @@ function SelectedViewer({
 
     return file.fileData as string;
   }, [shot]);
+
+  // What: Fetch HTML only while its tab is active and refresh when the selected shot changes.
+  // Why: Each viewer navigation must display the newly selected shot's markup, not stale HTML.
+  // Edge Case: Ignore late responses if the user switches shots or tabs before the request completes.
+  useEffect(() => {
+    if (activeTab !== "html") return;
+
+    let isCurrentShot = true;
+    void getHtml()
+      .then((htmlContent) => {
+        if (isCurrentShot) setHtml(htmlContent);
+      })
+      .catch((error: unknown) => {
+        if (!isCurrentShot) return;
+        const message = error instanceof Error ? error.message : String(error);
+        console.error("Failed to load selected shot HTML:", error);
+        setErrBody({ msg: message, label: "Shot Html Error!" });
+      });
+
+    return () => {
+      isCurrentShot = false;
+    };
+  }, [activeTab, getHtml, setErrBody]);
 
   const handleCopyHtml = useCallback(async () => {
     if (!html) return;
@@ -256,26 +303,16 @@ function SelectedViewer({
 
   const MotionImg = motion(Image);
 
-  if (!shot) {
-    return (
-      <div className="border-border bg-card/30 flex h-full items-center justify-center rounded-xl border border-dashed glass-subtle">
-        <div className="text-center">
-          <ImageIcon className="text-muted-foreground/50 mx-auto h-12 w-12" />
-          <p className="text-muted-foreground mt-4">
-            Selected shot appears here
-          </p>
-        </div>
-      </div>
-    );
-  }
-
+  // What: Render an opened shot only and expose its previous/next controls over the viewer content.
+  // Why: Keeping navigation in the image/HTML viewport avoids crowding the existing action toolbar.
+  // Edge Case: Keep boundary arrows present but disabled when no earlier or later shot is loaded.
   return (
     <motion.div
       ref={containerRef}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       tabIndex={0}
-      className={`border-border bg-card/80 flex h-full flex-col overflow-hidden rounded-xl border glass-elevated ${
+      className={`border-border bg-card/80 glass-elevated flex h-full flex-col overflow-hidden rounded-xl border ${
         isFullscreen ? "fixed inset-0 z-50 rounded-none" : ""
       }`}
     >
@@ -387,24 +424,21 @@ function SelectedViewer({
             <Delete className="text-destructive h-4 w-4" />
           </Button>
 
-          {onClose && (
-            <>
-              <div className="bg-border mx-2 h-4 w-px" />
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                onClick={onClose}
-                aria-label="Close viewer"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </>
-          )}
+          <div className="bg-border mx-2 h-4 w-px" />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            onClick={onClose}
+            aria-label="Close viewer"
+          >
+            <X className="h-4 w-4" />
+          </Button>
         </div>
       </div>
 
-      {/* Content */}
+      {/* What: Keep arrow navigation over the image/HTML viewport, separate from the action toolbar.
+          Why: The controls remain easy to reach on mobile without compressing existing toolbar actions. */}
       <div className="relative flex-1 overflow-hidden">
         <AnimatePresence mode="wait">
           {activeTab === "image" ? (
@@ -470,6 +504,26 @@ function SelectedViewer({
             </motion.div>
           )}
         </AnimatePresence>
+        <Button
+          variant="secondary"
+          size="icon"
+          className="glass-elevated absolute top-1/2 left-3 z-10 -translate-y-1/2 rounded-full"
+          onClick={onPrevious}
+          disabled={!hasPrevious}
+          aria-label="Previous shot"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </Button>
+        <Button
+          variant="secondary"
+          size="icon"
+          className="glass-elevated absolute top-1/2 right-3 z-10 -translate-y-1/2 rounded-full"
+          onClick={onNext}
+          disabled={!hasNext}
+          aria-label="Next shot"
+        >
+          <ChevronRight className="h-5 w-5" />
+        </Button>
       </div>
 
       {/* Footer with viewed status */}

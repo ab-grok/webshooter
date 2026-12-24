@@ -3,6 +3,7 @@
  * - Replaced glassmorphism utilities (glass-subtle, glass-elevated) with new surface/gradient system from globals.css
  * - Updated DropdownMenuContent to use surface-sheet for distinct background from Navbar
  * - Updated Button trigger to use surface-card-hover for proper hover state with text color change
+ * - Added a compact icon-only trigger for the collapsed vertical navigation rail
  * - Added card-gradient-hover to DropdownMenuItem for consistent hover feedback
  * - Added getScheduleText helper with proper error handling for cronToText
  * - ActiveBadge now uses CSS variables for theming consistency
@@ -37,6 +38,7 @@ import React from "react";
 import { useMutateSites } from "@/app/(main)/reactquery";
 import { useErrContext } from "@/app/(main)/ErrContext";
 import { cronToText } from "@/lib/dateformatter";
+import { cn } from "@/lib/utils";
 
 interface SitesTabProps {
   sitesData: siteData[] | undefined;
@@ -46,6 +48,7 @@ interface SitesTabProps {
   selectedSiteUnviewed: unviewedType | undefined;
   onAddNew: () => void;
   onSelectSite: (site: siteData) => void;
+  compact?: boolean;
 }
 
 function SitesTab({
@@ -56,6 +59,7 @@ function SitesTab({
   selectedSiteUnviewed,
   onAddNew,
   onSelectSite,
+  compact = false,
 }: SitesTabProps) {
   const [isOpen, setIsOpen] = useState(false);
   const { deleteSite, deletingSite } = useMutateSites();
@@ -98,41 +102,58 @@ function SitesTab({
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
+          aria-label={`Choose site${selectedSite ? `: ${selectedSite.site}` : ""}`}
+          title={compact ? selectedSite?.site || "Choose site" : undefined}
           // What: Use surface-card-hover for proper hover with text color change
           // Why: Replaces glass-subtle; ensures background + text both change on hover for contrast
           // Reasoning: Previous glass-subtle only changed bg opacity, text stayed same causing readability issues
-          className="border-border/50 surface-card-hover min-w-[180px] justify-between gap-2"
+          className={cn(
+            "menubar-item border-border/50 surface-card-hover h-10 w-full",
+            compact ? "justify-center px-0" : "min-w-0 justify-between gap-2",
+          )}
         >
-          <div className="flex items-center gap-2">
+          <div className={cn("flex items-center gap-2", compact && "relative")}>
             <Globe className="text-primary h-4 w-4" />
-            <span className="max-w-30 truncate">
-              {selectedSite ? (
-                <>
-                  {selectedSite.site}
-                  <ActiveBadge active={selectedSite.active} />
-                </>
-              ) : sitesLoading ? (
-                <Loader2 className="text-primary h-6 w-6 animate-spin" />
-              ) : (
-                <p className="text-primary hover:text-primary-foreground">
-                  Select a site
-                </p>
-              )}
-            </span>
-            {selectedSiteUnviewed?.unvieweds?.length && (
-              <Badge
-                variant="default"
-                className="bg-primary h-5 min-w-5 justify-center px-1.5 text-[10px]"
-              >
-                {selectedSiteUnviewed?.unvieweds?.length}
-              </Badge>
+            {!compact && (
+              <span className="max-w-30 truncate">
+                {selectedSite ? (
+                  <>
+                    {selectedSite.site}
+                    <ActiveBadge active={selectedSite.active} />
+                  </>
+                ) : sitesLoading ? (
+                  <Loader2 className="text-primary h-6 w-6 animate-spin" />
+                ) : (
+                  <span className="text-primary hover:text-primary-foreground">
+                    Select a site
+                  </span>
+                )}
+              </span>
             )}
+            {Boolean(selectedSiteUnviewed?.unvieweds?.length) &&
+              (!compact ? (
+                <Badge
+                  variant="default"
+                  className="bg-primary h-5 min-w-5 justify-center px-1.5 text-[10px]"
+                >
+                  {selectedSiteUnviewed?.unvieweds.length}
+                </Badge>
+              ) : (
+                <Badge
+                  variant="default"
+                  className="bg-primary text-primary-foreground absolute -top-2 -right-3 h-4 min-w-4 justify-center px-1 text-[9px]"
+                >
+                  {selectedSiteUnviewed?.unvieweds.length}
+                </Badge>
+              ))}
           </div>
-          <ChevronDown
-            className={`text-muted-foreground h-4 w-4 transition-transform duration-200 ${
-              isOpen ? "rotate-180" : ""
-            }`}
-          />
+          {!compact && (
+            <ChevronDown
+              className={`text-muted-foreground h-4 w-4 transition-transform duration-200 ${
+                isOpen ? "rotate-180" : ""
+              }`}
+            />
+          )}
         </Button>
       </DropdownMenuTrigger>
 

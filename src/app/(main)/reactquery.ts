@@ -244,7 +244,7 @@ export function useQueryShots(site: string) {
       if (error) throw new Error(error);
 
       if (isNotUserShots(shotsQueryData))
-        throw new Error("Invalid shotData shape.", { cause: shotsQueryData });
+        throw new Error("Invalid shotData shape: ", { cause: shotsQueryData });
       return shotsQueryData;
     },
     getNextPageParam: (lastPage) => ({
