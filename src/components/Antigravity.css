@@ -1,0 +1,17 @@
+.antigravity {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* What: Keep the visual canvas behind the app's interactive content.
+   Why: The global pointer listener drives the effect without intercepting shot controls. */
+.antigravity__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

@@ -1,3 +1,10 @@
+/**
+ * Changes:
+ * - Added a theme-aware Antigravity canvas behind mobile and desktop shot content.
+ * - Kept gallery and viewer interaction layers above the visual effect.
+ * Why: Add cursor-reactive motion without changing gallery business logic.
+ * Edge Case: Theme colors follow the resolved theme; reduced-motion handling stays in Antigravity.
+ */
 // Components/Shots.tsx
 //refreshingShots unused
 
@@ -47,6 +54,8 @@ import MasonryGallery from "./MasonryGallery";
 import type { GalleryMode } from "@/lib/galleryMode";
 import { useErrContext } from "@/app/(main)/ErrContext";
 import { cn } from "@/lib/utils";
+import { useTheme } from "next-themes";
+import Antigravity from "./Antigravity";
 
 export async function filterPromise(p: Promise<file | undefined>[]) {
   return (await Promise.all(p)).filter((p) => !!p);
@@ -102,6 +111,10 @@ function Shots({
 }: ShotsProp) {
   // const [siteShots, setSiteShots] = useState<shot[]>();
   const [openedShot, setOpenedShot] = useState<shotData>(); //send setter to gallery>shotCard //used for viewed mod!
+  // What: Read the active light/dark theme for Antigravity's color treatment.
+  // Why: The same particle palette needs different contrast on light and dark surfaces.
+  // Edge Case: Before theme resolution, use the dark-safe palette adjustment.
+  const { resolvedTheme } = useTheme();
 
   // What: Select the renderer in Shots and feed it the controller's shared shot data.
   // Why: SwiperGallery and MasonryGallery stay presentation-only and reuse parent actions.
@@ -662,10 +675,24 @@ function Shots({
   }, [mutateDelErr]);
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col bg-white lg:flex-row">
+    <main className="relative isolate flex min-h-0 flex-1 flex-col bg-shots-background lg:flex-row">
+      {/* What: Put the canvas in its own non-interactive layer under the shot UI.
+          Why: Its window-level pointer listener still receives movement over child components.
+          Edge Case: Capture-phase tracking handles descendants that stop pointermove propagation. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-0"
+      >
+        <Antigravity
+          count={700}
+          opacity={0.42}
+          lightMode={resolvedTheme === "light"}
+          className="pointer-events-none"
+        />
+      </div>
       {/* Content Layout -- removed siteShots check, so can show skeleton if !siteShots */}
       {/* Mobile: Stacked Layout */}
-      <motion.div layout className="flex flex-col lg:hidden">
+      <motion.div layout className="relative z-10 flex flex-col lg:hidden">
         {/* Selected Viewer - Top Half on Mobile */}
         <AnimatePresence>
           {openedShot && (
@@ -734,7 +761,7 @@ function Shots({
         id="Section Container"
         layout
         transition={{ ...timing }}
-        className="hidden flex-1 lg:flex"
+        className="relative z-10 hidden flex-1 lg:flex"
       >
         {/* Gallery -- Centralise until openedShot , then reveal selectedViewer  */}
         <motion.div
@@ -742,7 +769,7 @@ function Shots({
           animate={{ opacity: 1, x: 0 }}
           layout
           className={cn(
-            "border-border/50 bg-background p-6",
+            "border-border/50 bg-transparent p-6",
             openedShot ? "border-r lg:w-[55%] lg:flex-none" : "flex-1",
           )}
         >

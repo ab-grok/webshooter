@@ -9,6 +9,10 @@
    ============================================================================ */
 
 :root {
+  /* What: Supply a dedicated light surface behind shots.
+     Why: Keep the gallery background bright without changing the app-wide background token. */
+  --shots-background: oklch(0.975 0.005 260);
+
   /* ---- Radii ---- */
   --radius: 0.75rem;
   --radius-sm: calc(var(--radius) - 4px);
@@ -167,6 +171,9 @@
   --background: oklch(0.055 0.018 265);
   --background-elevated: oklch(0.085 0.018 265);
   --background-muted: oklch(0.07 0.015 265);
+  /* What: Use charcoal gray behind shots in dark theme.
+     Why: Preserve the dark aesthetic without making the gallery surface black. */
+  --shots-background: oklch(0.34 0.018 265);
   --foreground: oklch(0.96 0.01 260);
   --foreground-muted: oklch(0.65 0.015 260);
 
@@ -296,6 +303,7 @@
 
   /* Colours - Base */
   --color-background: var(--background);
+  --color-shots-background: var(--shots-background);
   --color-background-elevated: var(--background-elevated);
   --color-background-muted: var(--background-muted);
   --color-foreground: var(--foreground);
