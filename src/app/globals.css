@@ -168,9 +168,12 @@
 
 .dark {
   /* ---- Base Colours (Neon Cyberpunk Dark) ---- */
-  --background: oklch(0.055 0.018 265);
-  --background-elevated: oklch(0.085 0.018 265);
-  --background-muted: oklch(0.07 0.015 265);
+  /* What: Lift app and component surfaces from near-black into layered charcoal grays.
+     Why: Preserve the dark theme while giving cards, sheets, and overlays visible depth.
+     Edge Case: Foreground, muted-foreground, border, and accent tokens remain unchanged. */
+  --background: oklch(0.28 0.018 265);
+  --background-elevated: oklch(0.31 0.018 265);
+  --background-muted: oklch(0.25 0.015 265);
   /* What: Use charcoal gray behind shots in dark theme.
      Why: Preserve the dark aesthetic without making the gallery surface black. */
   --shots-background: oklch(0.34 0.018 265);
@@ -178,12 +181,12 @@
   --foreground-muted: oklch(0.65 0.015 260);
 
   /* ---- Surface Hierarchy (Distinct per element type) ---- */
-  --surface-base: oklch(0.07 0.018 265);
-  --surface-card: oklch(0.095 0.02 270);
-  --surface-popover: oklch(0.1 0.018 265);
-  --surface-sheet: oklch(0.08 0.02 260);
-  --surface-overlay: oklch(0.065 0.015 270);
-  --surface-input: oklch(0.11 0.02 265);
+  --surface-base: oklch(0.26 0.018 265);
+  --surface-card: oklch(0.3 0.02 270);
+  --surface-popover: oklch(0.32 0.018 265);
+  --surface-sheet: oklch(0.29 0.02 260);
+  --surface-overlay: oklch(0.28 0.015 270);
+  --surface-input: oklch(0.31 0.02 265);
 
   /* ---- Borders ---- */
   --border: oklch(0.18 0.02 265);
@@ -234,7 +237,7 @@
   --warning-glow: oklch(0.8 0.19 85 / 0.4);
 
   /* ---- Muted ---- */
-  --muted: oklch(0.12 0.015 265);
+  --muted: oklch(0.24 0.015 265);
   --muted-foreground: oklch(0.55 0.015 260);
 
   /* ---- Input / Ring ---- */
@@ -868,6 +871,19 @@
 
   .glow-pulse-accent {
     animation: glow-pulse-accent 2.8s ease-in-out infinite;
+  }
+
+  /* What: Pulse each ErrorDialog action glow on hover and keyboard focus.
+     Why: Keep buttons transparent at rest while reusing shadow-only keyframes.
+     Edge Case: Disabled actions do not animate or imply they can be activated. */
+  .error-dialog-action-primary:hover:not(:disabled),
+  .error-dialog-action-primary:focus-visible:not(:disabled) {
+    animation: glow-pulse-primary 2.8s ease-in-out infinite;
+  }
+
+  .error-dialog-action-secondary:hover:not(:disabled),
+  .error-dialog-action-secondary:focus-visible:not(:disabled) {
+    animation: glow-pulse-secondary 2.8s ease-in-out infinite;
   }
 
   /* What: Add a breathing primary glow to actionable menu rows while hovered.

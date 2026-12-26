@@ -2,11 +2,12 @@
  * Changes:
  * - Replaced the horizontal header controls with a collapsible vertical menu.
  * - Added hover expansion, mobile tap expansion, pinning, and grouped actions.
+ * - Added a persistent light/dark theme action beside the bottom menu control.
  * - Preserved the page-owned gallery mode and existing site, account, and utility controls.
  */
 "use client";
 
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -17,11 +18,14 @@ import {
   LayoutGrid,
   LogIn,
   Menu,
+  Moon,
   Pin,
   StickyNote,
+  Sun,
   UserPlus,
   X,
 } from "lucide-react";
+import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import type {
   handleDownload,
@@ -189,6 +193,8 @@ function Navbar({
   galleryMode,
   setGalleryMode,
 }: NavbarProps) {
+  const { resolvedTheme, setTheme } = useTheme();
+  const [hasMounted, setHasMounted] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
   const [isPointerOver, setIsPointerOver] = useState(false);
@@ -202,6 +208,14 @@ function Navbar({
     !notepadOpen &&
     !userControlsOpen &&
     (isPinned || isPointerOver || isMobileMenuOpen);
+  // What: Wait until hydration before showing the stored theme's action label.
+  // Why: NextThemes reads localStorage on the client, which can differ from server output.
+  // Edge Case: Before mount, render the configured dark default consistently.
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
+
+  const isDarkTheme = !hasMounted || resolvedTheme !== "light";
 
   const clearSelectedShots = useCallback(() => {
     setSelectedShots([]);
@@ -232,6 +246,14 @@ function Navbar({
     );
     setIsMobileMenuOpen(false);
   }, [setGalleryMode]);
+
+  // What: Toggle between the two supported explicit themes.
+  // Why: Keep theme changes persistent through next-themes without altering menu state.
+  // Edge Case: Before hydration, assume dark because it is the configured default.
+  const handleThemeToggle = useCallback(() => {
+    setTheme(isDarkTheme ? "light" : "dark");
+    setIsMobileMenuOpen(false);
+  }, [isDarkTheme, setTheme]);
 
   const handlePinToggle = useCallback(() => {
     const nextPinned = !isPinned;
@@ -278,7 +300,7 @@ function Navbar({
         onPointerLeave={handlePointerLeave}
         className="h-full max-h-full min-h-0"
       >
-        <div className="border-border/60 bg-surface-overlay/90 text-foreground flex h-full min-h-0 flex-col overflow-hidden rounded-[1.75rem] border p-2 shadow-2xl backdrop-blur-2xl">
+        <div className="border-border/60 bg-white text-foreground flex h-full min-h-0 flex-col overflow-hidden rounded-[1.75rem] border p-2 shadow-2xl backdrop-blur-2xl dark:bg-black">
           <div
             className={cn(
               "flex h-12 shrink-0 items-center gap-3 px-1",
@@ -458,6 +480,23 @@ function Navbar({
           </div>
 
           <div className="border-border/50 mt-auto shrink-0 border-t pt-2">
+            {/* What: Keep the theme control pinned with the menu lock action.
+                Why: The user can reach theme switching even when the menu content scrolls.
+                Edge Case: Labels and icons remain usable in both expanded and collapsed states. */}
+            <MenuAction
+              icon={
+                isDarkTheme ? (
+                  <Sun className="size-4" />
+                ) : (
+                  <Moon className="size-4" />
+                )
+              }
+              label={isDarkTheme ? "Light theme" : "Dark theme"}
+              ariaLabel={`Switch to ${isDarkTheme ? "light" : "dark"} theme`}
+              expanded={isExpanded}
+              onClick={handleThemeToggle}
+              pressed={!isDarkTheme}
+            />
             <MenuAction
               icon={
                 <Pin
