@@ -12,7 +12,7 @@ import {
   deleteSession,
   updateShotSchema,
   updateUserSites,
-  updateWorker,
+  updateSchedule,
   updateCronTable,
   checkUser,
   deleteUser,
@@ -221,7 +221,7 @@ export async function scheduleShot(safeSD: siteData) {
   //updateShotSchema checks for false safeSD -- important
   const { re, saferSite, error: e1 } = await updateShotSchema(SDprops);
   if (e1) throw new Error(e1);
-  if (re) reactivateCron(safeSD);
+  if (re) return await reactivateCron(safeSD);
 
   const { error: e2 } = await updateUserSites(SDprops);
   if (e2) throw new Error(e2);
@@ -230,13 +230,16 @@ export async function scheduleShot(safeSD: siteData) {
   if (e3) throw new Error(e3);
 
   if (addSchedule) {
-    const { error: e4 } = await updateWorker(SDprops);
+    const { error: e4 } = await updateSchedule(SDprops);
     if (e4) throw new Error(e4);
   }
   return { error: null };
 }
 
 export async function reactivateCron(safeSD: siteData) {
+  // What: Restore the app cron row and AWS schedule before reporting reactivation success.
+  // Why: The mutation flow must reject real Scheduler errors without rejecting successful reactivations.
+  // Edge Case: A failed AWS schedule upsert is returned as an error after its site/cron rollback.
   //Calls updateUserSites -> sets site to active; updateCronTable -> will then reinsert cronData or cron.
   const { error: e1, user } = await validateSession();
   if (e1) throw new Error(e1);
@@ -254,10 +257,12 @@ export async function reactivateCron(safeSD: siteData) {
   const { error: e3 } = await updateCronTable({ ...reProps });
   if (e3) throw new Error(e3);
 
-  //handles cronTable.del and userSite.inactive when maxWorkerCrons is reached
-  const { error: e4 } = await updateWorker({ ...reProps, cron: safeSD.cron });
-
-  throw new Error(e4);
+  // What: Ensure AWS has the matching schedule before completing reactivation.
+  // Why: The schedule call may fail after the app row has been restored; updateSchedule compensates that case.
+  // Edge Case: Do not throw when Scheduler returns success with no error value.
+  const { error: e4 } = await updateSchedule({ ...reProps, cron: safeSD.cron });
+  if (e4) throw new Error(e4);
+  return { error: null };
 }
 
 export async function deactivateCron(site: string, cron: string) {
@@ -280,7 +285,7 @@ export async function deactivateCron(site: string, cron: string) {
   if (!delSchedule) return { error: e2 };
   // if (e2) return { error: e2 };
 
-  const { error: e3 } = await updateWorker({ ...delCronProps });
+  const { error: e3 } = await updateSchedule({ ...delCronProps });
 
   return { error: e3 };
 }
@@ -307,7 +312,7 @@ export async function delSite(safeSD: siteData) {
   const { error: e4, delSchedule: dW } = await updateCronTable(delProps);
 
   if (dW) {
-    const { error: e5 } = await updateWorker(delProps);
+    const { error: e5 } = await updateSchedule(delProps);
     if (e5) throw new Error(e5);
   }
 

@@ -20,14 +20,27 @@ import {
 } from "./types";
 import { createCookie, createJWT, getToken } from "./actions";
 import { cronNameFromValue, formatDate, isDate } from "./dateformatter";
-import { safeSite } from "./utils";
+import { safeCron, safeSite } from "./utils";
 import { promises } from "node:dns";
+import {
+  CreateScheduleCommand,
+  DeleteScheduleCommand,
+  SchedulerClient,
+  UpdateScheduleCommand,
+} from "@aws-sdk/client-scheduler";
 
 const db = postgres(process?.env?.DB_CONN, {
   debug: (connection, query, params) => {
     console.log("Query: ", query);
     console.log("Params: ", params);
   },
+});
+
+// What: Reuse the Scheduler API client and AWS SDK's default credential chain.
+// Why: The deployed app should use its IAM execution role instead of stored access keys.
+// Edge Case: Region is checked by updateSchedule so missing deployment config becomes a surfaced action error.
+const schedulerClient = new SchedulerClient({
+  region: process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION,
 });
 
 // let db: Sql<{}> = DB(process.env.DB_CONN);
@@ -85,29 +98,29 @@ export async function makeEntry(shotData) {
 
 // Obsolete since R2 (Too Expensive) -- would require retrieving and looping over all previous entries and performing check
 // Check that relevant part of new html is not similar to a previous entry
-async function entryExists({ htmlData, user }) {
-  try {
-    //checks if the selected html range of new shot matches a previous entry.
-    if (!db) throw { error: "Db uninitialised!" };
-    const { html, range } = htmlData;
-    if (!html) throw { error: `Missing parameters` };
+// async function entryExists({ htmlData, user }) {
+//   try {
+//     //checks if the selected html range of new shot matches a previous entry.
+//     if (!db) throw { error: "Db uninitialised!" };
+//     const { html, range } = htmlData;
+//     if (!html) throw { error: `Missing parameters` };
 
-    const { start, end } = range;
-    const partHtml = db`%${html.slice(start || 0, end || -1)}%`;
+//     const { start, end } = range;
+//     const partHtml = db`%${html.slice(start || 0, end || -1)}%`;
 
-    const u = db(user);
+//     const u = db(user);
 
-    const r1 =
-      await db`select id from public.${u} where date > now() - interval 1 day and html like ${partHtml} order by date desc limit 1`;
+//     const r1 =
+//       await db`select id from public.${u} where date > now() - interval 1 day and html like ${partHtml} order by date desc limit 1`;
 
-    if (r1[0].id) return r1[0].id;
+//     if (r1[0].id) return r1[0].id;
 
-    return null;
-  } catch (e) {
-    console.error("error in entryExists. ", e);
-    return null;
-  }
-}
+//     return null;
+//   } catch (e) {
+//     console.error("error in entryExists. ", e);
+//     return null;
+//   }
+// }
 
 export async function delPrevEntry({ cron, site, user }) {
   // called from worker > getCronSite, runs before setting shot; 30 days limit May be too constraining considering R2 storage capacity (10gb);
@@ -138,7 +151,7 @@ export async function delPrevEntry({ cron, site, user }) {
 
     const delShotKeys = r2.map((shotData) => shotData?.shotKey);
 
-    const { error } = await deleteR2Shot(delShotKeys);
+    const { error } = await deleteS3Shot(delShotKeys);
     if (error) console.error("In delPrevEntry: " + error);
 
     return { error: null };
@@ -148,12 +161,13 @@ export async function delPrevEntry({ cron, site, user }) {
     return { error: "error in delPrevEntry" + (e?.error || e?.message || e) };
   }
 }
+
 /**
  * @param {string[]} shotKeysArr
  * @returns {Promise<{error:string|null}>}
  */
-// R2 Obsolete; Update to AWS s3 workflow
-async function deleteR2Shot(shotKeysArr) {
+// Deletes Shots from Lambda Shooter Function
+async function deleteS3Shot(shotKeysArr) {
   try {
     //Can handle objects, strings, arrays --  unnecessary: pass array;
     // let safeShotKeys = shotKeys; const isObj = typeof shotKeys == "object" && !Array.isArray(safeShotKeys); if (isObj) safeShotKeys = Object.values(shotKeys); else if (!Array.isArray(safeShotKeys)) safeShotKeys = [safeShotKeys]; //is string;
@@ -188,7 +202,7 @@ async function deleteR2Shot(shotKeysArr) {
     if (error) throw { error };
   } catch (e) {
     console.error(e);
-    return { error: "error in deleteR2Shot: " + (e.error || "") };
+    return { error: "error in deleteS3Shot: " + (e.error || "") };
   }
 }
 
@@ -226,11 +240,12 @@ export async function getCronSites(cronValue) {
 
       await db`delete from private.crons where cron ->> 'cronValue' = ${cronVal}`;
 
+      // What: Delete the AWS schedule after removing an empty cron row.
+      // Why: Empty rows otherwise leave a recurring Lambda invocation behind.
+      // Edge Case: A failed delete is surfaced so the Scheduler invocation can retry cleanup.
       const updW = { user: "Cleaner", cron: cronVal, del: true };
-
-      console.error(`in getCronSites. Tried to call updateWorker!`);
-      // const { error } = await updateWorker(updW);
-      // if (error) throw { error };
+      const { error: scheduleError } = await updateSchedule(updW);
+      if (scheduleError) throw new Error(scheduleError);
 
       console.log(`in getCronSites. Cron: '${cronVal}' cleaned!`);
       return { error: null };
@@ -265,11 +280,17 @@ export async function getCronSites(cronValue) {
         const { delSchedule, error: delCronErr } =
           await updateCronTable(updCron);
 
+        // What: Delete the AWS schedule only when this inactive user's removal emptied the cron.
+        // Why: Other users may still depend on the shared schedule.
+        // Edge Case: Keep cleanup errors in the site's admin error log.
         let delScheduleErr;
         if (delSchedule) {
-          console.error("Tried to call updateWorker");
-          // const { error: e1 } = await updateWorker({ ...safeSD, del: true });
-          // delScheduleErr = e1;
+          const { error } = await updateSchedule({
+            cron: cronVal,
+            user,
+            del: true,
+          });
+          delScheduleErr = error;
         }
 
         userPurged = true;
@@ -503,22 +524,33 @@ export async function updateCronTable({ safeSD, user, del }) {
 
     const { prevCron, cD } = res1 || {};
 
-    // A cron schedule with site exists
+    // What: A same-cron match is a duplicate only for additions; deletions must reach the removal branch below.
+    // Why: The same cron value identifies the row from which the site is being removed.
+    // Edge Case: A site moved to a different cron still has its former entry removed before insertion.
     if (prevCron) {
       //There is no change to cron schedule -- exit
-      if (prevCron == cronValue)
+      if (prevCron == cronValue && !del)
         throw { error: "Site already exists in same Schedule!" };
 
-      // the user changed the cron schedule; delete old schedule
-      const [res2] =
-        await db`update private.crons set "cronData" = array(select * from unnest("cronData") as "cD" where not ("cD" ->> 'site' = ${site} and "cD" ->> 'user' = ${user})) where cron ->> 'cronValue' = ${prevCron} returning "cronData" as "cD"`;
+      if (!del) {
+        // the user changed the cron schedule; delete old schedule membership
+        const [res2] =
+          await db`update private.crons set "cronData" = array(select * from unnest("cronData") as "cD" where not ("cD" ->> 'site' = ${site} and "cD" ->> 'user' = ${user})) where cron ->> 'cronValue' = ${prevCron} returning "cronData" as "cD"`;
 
-      const { cD } = res2 || {};
-      //Check if old schedule has no other sites; then Delete
-      if (!cD?.length) {
-        await db`delete from private.crons where cron ->> 'cronValue' = ${prevCron}`;
-        const { error } = await updateWorker({ cron: prevCron, user, del });
-        if (error) throw error;
+        const { cD } = res2 || {};
+        //Check if old schedule has no other sites; then Delete
+        if (!cD?.length) {
+          await db`delete from private.crons where cron ->> 'cronValue' = ${prevCron}`;
+          // What: Remove the old AWS schedule when a cron change leaves it unused.
+          // Why: The caller is adding the replacement cron; it must not preserve the old cadence.
+          // Edge Case: Keep the old scheduler entry if AWS deletion fails, allowing the error to be reported.
+          const { error } = await updateSchedule({
+            cron: prevCron,
+            user,
+            del: true,
+          });
+          if (error) throw error;
+        }
       }
     }
 
@@ -611,97 +643,144 @@ export async function updateCronTable({ safeSD, user, del }) {
 }
 
 // ---------
-//Rework to AWS workflow -- No longer using worker API
-export async function updateWorker({ cron, user, del }) {
+/**
+ * Changes:
+ * - Replaced the legacy worker schedule-list API with AWS EventBridge Scheduler commands.
+ * - Added idempotent schedule upsert/delete and cleanup for failed new schedules.
+ * - Connected stale-cron cleanup paths to the Scheduler API.
+ * Why: Keep app cron records and AWS schedules aligned without exposing credentials in logs.
+ * Edge Case: Missing AWS configuration fails explicitly; deleting an already-missing schedule is treated as success.
+ */
+
+export async function deleteSchedule() {
+  // Call Lambda with delSchedule
+}
+
+export async function createSchedule() {
+  // Call Lambda with createSchedule
+}
+
+export async function updateSchedule({ cron, user, del, safeSD }) {
   try {
-    //in future can do better schedule organisation: selecting high order schedules and probing db for intersecting crons; -- can take any cron check cron list for matching pattern eg a cron for /30mins and preexisting /10mins can share execute
+    const cronValue = safeCron(cron || "");
+    const cronName = cronNameFromValue(cronValue);
+    const targetArn = process.env.AWS_SCHEDULER_TARGET_ARN;
+    const targetRoleArn = process.env.AWS_SCHEDULER_TARGET_ROLE_ARN;
+    const groupName = process.env.AWS_SCHEDULER_GROUP_NAME || "Default";
+    const timezone = process.env.AWS_SCHEDULER_TIMEZONE || "UTC";
+    const region = process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION;
 
-    const cronName = cronNameFromValue(cron);
-    const workerAPI = process.env.WEBWORKER_API;
-    const workerKey = process.env.WEBWORKER_KEY;
-    console.log("in UpdateWorker. ", { workerAPI, workerKey });
-    if (!workerKey || !workerAPI) throw { error: "env vars not found!" };
+    if (!cronValue || !cronName) throw new Error("Invalid cron expression.");
+    if (!region)
+      throw new Error("AWS_REGION or AWS_DEFAULT_REGION is required.");
+    if (!del && (!targetArn || !targetRoleArn))
+      throw new Error(
+        "AWS_SCHEDULER_TARGET_ARN and AWS_SCHEDULER_TARGET_ROLE_ARN are required.",
+      );
 
-    const headers = {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${workerKey}`,
+    // What: Configure a recurring six-field AWS cron schedule and pass its source expression to Lambda.
+    // Why: The existing Lambda-Shooter needs the cron value to load its due sites from the app.
+    // Edge Case: Scheduler's `cron(...)` wrapper is only for ScheduleExpression, not the Lambda event.
+    const schedule = {
+      Name: cronName,
+      GroupName: groupName,
+      ScheduleExpression: `cron(${cronValue})`,
+      ScheduleExpressionTimezone: timezone,
+      FlexibleTimeWindow: { Mode: "OFF" },
+      State: "ENABLED",
+      Target: {
+        Arn: targetArn,
+        RoleArn: targetRoleArn,
+        Input: JSON.stringify({ cron: cronValue }),
+      },
     };
 
-    const r1 = await fetch(workerAPI + "/schedules", {
-      headers,
-    });
-    const worker = await r1?.json();
-
-    if (!r1.ok) {
-      const error = "ShooterWorker API fetch failed: ";
-      throw { error, load: worker?.error };
-    }
-
-    console.log("ShooterWorker API fetch success: ", { cronName, worker });
-    const prevCrons = worker.result?.schedules || []; //{cron: "* * *"}[] //gets a list of schedule names
-    const thisCron = prevCrons.find((s) => s?.cronName == cronName);
-
-    let updCrons = null;
-
-    //cron schedule exists
-    if (thisCron) {
-      if (!del) {
-        console.error("Tried adding an existing cron schedule!");
-        return { error: null };
+    if (del) {
+      try {
+        await schedulerClient.send(
+          new DeleteScheduleCommand({ Name: cronName, GroupName: groupName }),
+        );
+      } catch (e) {
+        if (e?.name !== "ResourceNotFoundException") throw e;
       }
-      updCrons = prevCrons.filter((s) => s.cronName != cronName); //delete schedule
     } else {
-      // is new cron
-      if (del) {
-        console.error("Tried deleting nonexisting cron schedule!");
-        return { error: null };
+      try {
+        await schedulerClient.send(new UpdateScheduleCommand(schedule));
+      } catch (e) {
+        if (e?.name !== "ResourceNotFoundException") throw e;
+        await schedulerClient.send(new CreateScheduleCommand(schedule));
       }
-
-      //Checking maxCrons limit before inserting cron -- should be safe after updateCronSites (pipline requsite for adding crons) -- still check.
-      //Better -- should check worker crons length instead. as true indication of worker cron limit.
-      const [res1] =
-        await db`select "maxCrons" from private.settings where id = 1`;
-      const { maxCrons } = res1 || {};
-      const schedulesLength = worker.result?.schedules?.length;
-      if (schedulesLength >= maxCrons)
-        throw { error: "worker maxCrons reached." };
-
-      updCrons = [...prevCrons, cron];
     }
 
-    const r3 = await fetch(workerAPI + "/schedules", {
-      method: "PUT",
-      headers,
-      body: JSON.stringify(updCrons),
+    console.log(`AWS schedule ${del ? "deleted" : "upserted"}.`, {
+      cronName,
+      user,
     });
 
-    const r3a = await r3?.json();
-    if (!r3.ok) throw { error: "ShooterWorker PUT failed", load: r3a?.errors };
-
-    console.log("in updateWorker. added new cron to existing crons. ");
-    return { error: null };
-  } catch (e) {
-    const e0 = "Error updating worker. ";
-    const e1 =
-      e0 + !del ? "Will set site inactive and remove from cronTable" : "";
-    const msg = `${e1} user: '${user}', error: '${error}'`;
-
+    // What: Notify admins after an AWS schedule is added or deleted.
+    // Why: Schedule mutations are infrastructure changes and should be visible in the error log.
+    // Edge Case: Notification failures must not turn a successful Scheduler mutation into an application error.
+    const scheduleAction = del ? "deleted" : "added";
     const notiData = {
-      msg,
+      msg: `Schedule '${cronName}' was ${scheduleAction}. Cron: '${cronValue}'.`,
+      title: del ? "Schedule Deleted" : "Schedule Added",
+      cron: cronValue,
       user,
-      cron,
-      title: "Error updating aws schedule",
+      danger: false,
     };
     await setNotification({ notiData, adminLog: true });
-    console.error(msg);
 
-    //Assumes the cron/siteData still exists but failed to include in worker: Remove cronTable entry and set siteInactive
-    if (!del) {
-      await updateCronTable({ safeSD, user, del: true });
-      await setSiteInactive(safeSD);
+    return { error: null };
+  } catch (e) {
+    const reason =
+      e instanceof Error
+        ? e.message
+        : typeof e === "string"
+          ? e
+          : e?.message || String(e);
+
+    const msg = `Error updating AWS schedule for user '${user ?? "unknown"}': ${reason}`;
+    const rollbackErrors = [];
+
+    // What: Undo the database activation only when this operation was adding a schedule.
+    // Why: A failed AWS create must not leave the new site looking scheduled in the app.
+    // Edge Case: Compensation is best-effort; retain all rollback errors in the admin notification.
+    if (!del && safeSD && user) {
+      try {
+        const { error: cronRollbackError } = await updateCronTable({
+          safeSD,
+          user,
+          del: true,
+        });
+        const { error: inactiveError } = await setSiteInactive({
+          ...safeSD,
+          user,
+        });
+        if (cronRollbackError) rollbackErrors.push(cronRollbackError);
+        if (inactiveError) rollbackErrors.push(inactiveError);
+      } catch (rollbackError) {
+        rollbackErrors.push(
+          rollbackError instanceof Error
+            ? rollbackError.message
+            : String(rollbackError),
+        );
+      }
     }
 
-    return { error: e0 + e?.error || e?.message || "" };
+    const fullMessage = rollbackErrors.length
+      ? `${msg} Rollback issues: ${rollbackErrors.join("; ")}`
+      : msg;
+    const notiData = {
+      msg: fullMessage,
+      user,
+      cron,
+      title: "Error updating AWS schedule",
+      danger: true,
+    };
+    await setNotification({ notiData, adminLog: true });
+    console.error(fullMessage);
+
+    return { error: fullMessage };
   }
 }
 
@@ -721,12 +800,12 @@ export async function updateWorker({ cron, user, del }) {
 //  * @property {number} id
 //  * @property {boolean} viewed
 //  */
+
 /**
  * @param {{site: string, user: string, id: number, next?:boolean}} shotSet
  * @returns {Promise<{error: string, nextCursor: number, prevCursor:
  * number, noMoreNext: boolean, noMorePrev: boolean, shotsData: shotData[]}>}
  */
-
 export async function getUserShots(shotSet) {
   //gets shot & html keys
   //noMoreNext/Prev: returns true when the retrieved set is less than the limit.
@@ -812,7 +891,6 @@ export async function getUserShots(shotSet) {
  * @returns {Promise<{error: string, nextCursor: number, prevCursor:
  * number, noMoreNext: boolean, noMorePrev: boolean, shotsData:shotData[]}>}
  */
-
 // Can use getUserShots for visitors in future: simply send VSITE = site, vtb = user
 export async function getVisitorShots(shotSet) {
   //check if VSITE, VTB vars are set
@@ -1106,9 +1184,8 @@ export async function deleteShot({ ids, user, site }) {
 
     const shotKeysArr = r1.map((s) => s[shotCol]);
 
-    //Change to aws
-    // const { error } = await deleteR2Shot(shotKeysArr);
-    // if (error) throw { error: "Could not delete shot" };
+    const { error } = await deleteS3Shot(shotKeysArr);
+    if (error) throw { error: "Could not delete shot" };
 
     return { count: res.count };
   } catch (e) {
@@ -1433,7 +1510,7 @@ export async function setNotification({ notiData, userLog, adminLog, del }) {
   try {
     let { ids: id, msg, title, danger, cron, site, user } = notiData;
 
-    if (!msg && !del) throw "Message missing and is not a delete request!";
+    if (!msg && !del) throw "Message missing and it is not a delete request!";
     //adminLog msg can be object
     const message = typeof msg == "string" ? msg.trim() : JSON.stringify(msg);
 
