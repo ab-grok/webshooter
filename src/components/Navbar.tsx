@@ -4,6 +4,10 @@
  * - Added hover expansion, mobile tap expansion, pinning, and grouped actions.
  * - Added a persistent light/dark theme action beside the bottom menu control.
  * - Preserved the page-owned gallery mode and existing site, account, and utility controls.
+ * - Uses a consistent modal surface and distinct state-colored breathing glows.
+ * - Added an explicit Sliding-Window close action, wired the account sheet trigger, and integrated the ParticleText logo.
+ * Why: Keep authentication and scheduling sheets visually related without obscuring their different purposes.
+ * Edge Case: Closing the scheduler/auth window clears its pending schedule; touch uses the same pointer/click actions.
  */
 "use client";
 
@@ -23,6 +27,7 @@ import {
   StickyNote,
   Sun,
   UserPlus,
+  UserRound,
   X,
 } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -41,6 +46,7 @@ import CronScheduler from "./CronScheduler";
 import { timing } from "./Shots";
 import UserControlsOverlay from "./UserControlsOverlay";
 import Notepad from "./Notepad";
+import ParticleText from "./ParticleText";
 import { cn } from "@/lib/utils";
 
 export type modalState = "S" | "L" | "C" | "";
@@ -89,6 +95,8 @@ interface MenuActionProps {
   badge?: number;
   disabled?: boolean;
   pressed?: boolean;
+  hasPopup?: React.AriaAttributes["aria-haspopup"];
+  expandedPanel?: boolean;
 }
 
 function MenuAction({
@@ -100,6 +108,8 @@ function MenuAction({
   badge,
   disabled = false,
   pressed,
+  hasPopup,
+  expandedPanel,
 }: MenuActionProps) {
   return (
     <Button
@@ -110,6 +120,8 @@ function MenuAction({
       disabled={disabled}
       aria-label={ariaLabel ?? label}
       aria-pressed={pressed}
+      aria-haspopup={hasPopup}
+      aria-expanded={expandedPanel}
       title={expanded ? undefined : label}
       className={cn(
         "menubar-item text-muted-foreground hover:text-foreground relative h-11 w-full rounded-xl",
@@ -270,23 +282,49 @@ function Navbar({
   };
 
   const openScheduler = () => {
+    setNotepadOpen(false);
+    setUserControlsOpen(false);
     setModalState((previous) => (previous !== "C" ? "C" : ""));
     setIsMobileMenuOpen(false);
   };
 
   const openLogin = () => {
+    setNotepadOpen(false);
+    setUserControlsOpen(false);
     setModalState((previous) => (previous !== "L" ? "L" : ""));
     setIsMobileMenuOpen(false);
   };
 
   const openSignup = () => {
+    setNotepadOpen(false);
+    setUserControlsOpen(false);
     setModalState((previous) => (previous !== "S" ? "S" : ""));
     setIsMobileMenuOpen(false);
   };
 
   const toggleNotepad = () => {
+    setUserControlsOpen(false);
     setNotepadOpen((previous) => !previous);
     setIsMobileMenuOpen(false);
+  };
+
+  // What: Close the active overlay when its explicit dismiss button is activated.
+  // Why: Discard any temporary scheduler input when the user exits this modal.
+  // Edge Case: Authentication entered after scheduling is also canceled when closing the window.
+  const closeSlidingWindow = () => {
+    setModalState("");
+    setSiteData(undefined);
+  };
+
+  // What: Keep the two menu-adjacent sheets mutually exclusive.
+  // Why: Prevent sheets from overlapping when switching between Notes and User Controls.
+  // Edge Case: Closing via the sheet overlay only updates the corresponding controlled state.
+  const handleUserControlsOpenChange = (open: boolean) => {
+    setUserControlsOpen(open);
+    if (open) {
+      setNotepadOpen(false);
+      setIsMobileMenuOpen(false);
+    }
   };
 
   return (
@@ -300,13 +338,14 @@ function Navbar({
         onPointerLeave={handlePointerLeave}
         className="h-full max-h-full min-h-0"
       >
-        <div className="border-border/60 bg-white text-foreground flex h-full min-h-0 flex-col overflow-hidden rounded-[1.75rem] border p-2 shadow-2xl backdrop-blur-2xl dark:bg-black">
+        <div className="border-border/60 text-foreground flex h-full min-h-0 flex-col overflow-hidden rounded-[1.75rem] border bg-white p-2 shadow-2xl backdrop-blur-2xl dark:bg-black">
           <div
             className={cn(
               "flex h-12 shrink-0 items-center gap-3 px-1",
               isExpanded ? "justify-between" : "justify-center",
             )}
           >
+            {/* App Logo and Label */}
             <Link
               href="/"
               aria-label="WebShooter home"
@@ -326,6 +365,9 @@ function Navbar({
                   className="size-8 object-contain"
                 />
               </span>
+              {/* What: Render the label as an accessible particle-text animation.
+                  Why: Give the expanded menu logo a subtle, interactive branded treatment.
+                  Edge Case: The component honors reduced-motion preferences and pointer input includes touch. */}
               <AnimatePresence initial={false}>
                 {isExpanded && (
                   <motion.span
@@ -333,9 +375,17 @@ function Navbar({
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: -5 }}
                     transition={{ duration: 0.14 }}
-                    className="truncate text-sm font-semibold tracking-tight"
+                    className="min-w-0 flex-1"
                   >
-                    WebShooter
+                    <ParticleText
+                      text="Web Shooter"
+                      fontSize="3rem"
+                      fontWeight={500}
+                      density={0.3}
+                      particleSize={2}
+                      highlightColor="var(--primary)"
+                      className="navbar-particle-labelDel"
+                    />
                   </motion.span>
                 )}
               </AnimatePresence>
@@ -459,23 +509,21 @@ function Navbar({
                   />
                 </div>
               )}
-              <div
-                className={cn(
-                  "menu-account mt-1 flex min-h-11 items-center gap-3 rounded-xl px-1",
-                  isExpanded ? "justify-start px-2" : "justify-center",
-                )}
-              >
-                <UserControlsOverlay
-                  open={userControlsOpen}
-                  onOpenChange={setUserControlsOpen}
-                  userData={userData}
-                />
-                {isExpanded && (
-                  <span className="text-muted-foreground text-sm">
-                    User controls
-                  </span>
-                )}
-              </div>
+              <UserControlsOverlay
+                open={userControlsOpen}
+                onOpenChange={handleUserControlsOpenChange}
+                userData={userData}
+                trigger={
+                  <MenuAction
+                    icon={<UserRound className="size-4" />}
+                    label="User controls"
+                    expanded={isExpanded}
+                    onClick={() => undefined}
+                    hasPopup="dialog"
+                    expandedPanel={userControlsOpen}
+                  />
+                }
+              />
             </section>
           </div>
 
@@ -519,18 +567,48 @@ function Navbar({
       <AnimatePresence>
         {modalState && (
           <motion.div
+            id="Sliding-Window"
+            data-state={modalState}
             initial={{ opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ ...timing, damping: 18 }}
             layout
-            className="glass-elevated fixed top-1/2 left-1/2 z-[70] max-h-[calc(100dvh-2rem)] w-[min(92vw,48rem)] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-4xl"
+            className={cn(
+              // What: Keep one opaque theme-aware surface for sign-up, sign-in, and scheduler states.
+              // Why: Avoid state-specific glass colors competing with the content.
+              // Edge Case: State-specific glow classes affect the border and shadow, not the base fill.
+              "sliding-window border-border/60 text-foreground fixed top-1/2 left-1/2 z-[70] max-h-[calc(100dvh-2rem)] w-[min(42vw,48rem)] -translate-x-1/2 -translate-y-1/2 scrollbar-none overflow-x-hidden overflow-y-auto rounded-4xl border bg-white shadow-2xl max-md:w-[min(92vw,48rem)] dark:bg-black",
+              modalState === "S"
+                ? "sliding-window-signup"
+                : modalState === "L"
+                  ? "sliding-window-login"
+                  : "sliding-window-scheduler",
+            )}
           >
+            {/* What: Provide an obvious exit action on every Sliding-Window state.
+                Why: Pointer, touch, and keyboard users can dismiss without relying on backdrop behavior.
+                Edge Case: Closing sign-in clears the pending scheduler data rather than resuming it later. */}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Close window"
+              onClick={closeSlidingWindow}
+              className="absolute top-2 right-2 z-20 size-9 rounded-full"
+            >
+              <X className="size-4" />
+            </Button>
             {modalState === "S" || modalState === "L" ? (
               <Auth
                 signUp={modalState === "S"}
                 logIn={modalState === "L"}
-                onSuccess={() => setModalState("")}
+                onSuccess={() => {
+                  // What: Return to the scheduler when sign-in follows a pending schedule.
+                  // Why: Preserve the user's site and cron inputs across the Auth component swap.
+                  // Edge Case: Direct sign-in/sign-up without pending schedule still closes the window.
+                  setModalState(modalState === "L" && siteData ? "C" : "");
+                }}
               />
             ) : (
               <CronScheduler
@@ -548,7 +626,13 @@ function Navbar({
 
       <Notepad
         open={notepadOpen}
-        onOpenChange={setNotepadOpen}
+        onOpenChange={(open) => {
+          setNotepadOpen(open);
+          if (open) {
+            setUserControlsOpen(false);
+            setIsMobileMenuOpen(false);
+          }
+        }}
         userData={userData}
       />
     </>

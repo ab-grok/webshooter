@@ -10,6 +10,10 @@
  * - Phase 9.3: Updated deletion banner to use surface-card with destructive border
  * - Phase 9.3: Reduced glow spreads on buttons (removed wide glow from destructive actions)
  * - Anchored the spring-animated account sheet beside the menu rail and prevented hover-ring clipping
+ * - Added shared gradient-border press feedback to the account/notification tabs.
+ * - Accepts the Navbar's MenuAction as the Sheet trigger and uses responsive menu-adjacent positioning.
+ * Why: Standardize button activation feedback without changing the selected-tab styling.
+ * Edge Case: Radix Sheet closes on outside mouse/touch interaction; the standalone trigger remains the default.
  */
 
 // Changes:
@@ -43,6 +47,7 @@ import {
   SheetContent,
   SheetHeader,
   SheetTitle,
+  SheetDescription,
   SheetTrigger,
   SheetFooter,
 } from "@/components/ui/sheet";
@@ -70,6 +75,7 @@ import { useQueryUserData } from "@/app/(main)/reactquery";
 interface UserControlsOverlayProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  trigger?: React.ReactElement;
   userData?: userData; // fallback for initial render before query resolves
   onLogout?: () => void;
   onDownloadAll?: () => void;
@@ -81,6 +87,7 @@ interface UserControlsOverlayProps {
 function UserControlsOverlay({
   open,
   onOpenChange,
+  trigger,
   userData: propUserData,
   onLogout,
   onDownloadAll,
@@ -250,33 +257,36 @@ function UserControlsOverlay({
 
   return (
     <Sheet open={sheetOpen} onOpenChange={handleOpenChange}>
+      {/* What: Reuse the parent menu action as the trigger when supplied.
+          Why: Keep trigger placement, labels, and controlled sheet state owned by Navbar.
+          Edge Case: Standalone consumers still get the component's original User menu trigger. */}
       <SheetTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="surface-card-hover relative rounded-full"
-          aria-label="User menu"
-        >
-          <User className="h-5 w-5" />
-        </Button>
+        {trigger ?? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="surface-card-hover relative rounded-full"
+            aria-label="User menu"
+          >
+            <User className="h-5 w-5" />
+          </Button>
+        )}
       </SheetTrigger>
 
       <SheetContent
         side="left"
         motionPreset="spring"
-        overlayClassName="!left-[4.75rem] z-40 bg-black/25 backdrop-blur-[1px]"
+        overlayClassName="!left-[5.5rem] max-md:!left-[4.25rem] z-40 bg-black/25 backdrop-blur-[1px]"
         style={{
-          left: "4.75rem",
           top: "0.75rem",
           bottom: "0.75rem",
           height: "calc(100dvh - 1.5rem)",
-          width: "min(25rem, calc(100vw - 5.5rem))",
-          maxWidth: "none",
         }}
         // What: Use surface-sheet for SheetContent (middle elevation)
         // Why: Keep account controls adjacent to the MenuBar instead of opening across it.
         // Reasoning: Phase 9.3 - surface hierarchy: base < sheet < popover < overlay
-        className="border-border surface-sheet z-40 flex flex-col rounded-[1.5rem] p-0"
+        className="border-border surface-sheet left-[5.5rem] z-40 flex w-[min(25rem,calc(100vw-6.25rem))] flex-col rounded-[1.5rem] p-0 max-md:left-[4.25rem] max-md:w-[calc(100vw-4.75rem)]"
       >
         {/* Persistent Deletion Warning Banner */}
         {isDeletionPending && (
@@ -334,13 +344,19 @@ function UserControlsOverlay({
               </motion.span>
             )}
           </SheetTitle>
+          {/* What: Describe the account drawer to assistive technology without visual clutter.
+              Why: Radix Dialog requires a description or an explicit aria-describedby opt-out.
+              Edge Case: The visible heading remains the current account name. */}
+          <SheetDescription className="sr-only">
+            Manage your account, downloads, and notifications.
+          </SheetDescription>
         </SheetHeader>
 
         {/* Tab Navigation */}
         <div className="border-border/50 flex border-b">
           <button
             className={cn(
-              "flex-1 cursor-pointer px-4 py-3 text-sm font-medium transition-colors",
+              "button-press-border flex-1 cursor-pointer px-4 py-3 text-sm font-medium transition-colors",
               activeTab === "account"
                 ? "border-primary text-primary border-b-2"
                 : "text-muted-foreground hover:text-foreground",
@@ -351,7 +367,7 @@ function UserControlsOverlay({
           </button>
           <button
             className={cn(
-              "relative flex-1 cursor-pointer px-4 py-3 text-sm font-medium transition-colors",
+              "button-press-border relative flex-1 cursor-pointer px-4 py-3 text-sm font-medium transition-colors",
               activeTab === "notifications"
                 ? "border-primary text-primary border-b-2"
                 : "text-muted-foreground hover:text-foreground",

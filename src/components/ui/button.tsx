@@ -1,4 +1,10 @@
-// Remove comments except those marked as updated.
+/**
+ * Changes:
+ * - Adds a shared multicolor active border and disables transition-based press feedback.
+ * - Uses variant-aware hover glows while retaining button color transitions on hover.
+ * Why: Keep pressed feedback consistent across shadcn buttons without scaling or sliding them.
+ * Edge Case: Disabled buttons suppress both the active border and hover glow.
+ */
 
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
@@ -7,7 +13,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all cursor-pointer disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+  "button-press-border inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
   {
     variants: {
       variant: {
@@ -22,7 +28,7 @@ const buttonVariants = cva(
         // Why: Phase 9.3 - replaces 'bg-destructive text-white hover:bg-destructive/90 glow-hover-destructive'
         // Reasoning: Solid destructive with subtle hover, no wide glow spread
         destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-md glow-destructive-subtle",
+          "bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-md",
 
         // What: Outline button with surface-card-hover for proper hover contrast
         // Why: Phase 9.3 - replaces 'border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground'
@@ -45,13 +51,14 @@ const buttonVariants = cva(
         // What: Link button
         link: "text-primary underline-offset-4 hover:underline",
 
-        // What: Neon primary - special use only
-        "neon-primary":
-          "bg-gradient-primary text-primary-foreground glow-primary-subtle hover:glow-primary",
+        // What: Apply the primary gradient to high-emphasis actions.
+        // Why: Shared interaction styles add a glow on hover and a rotating border on press.
+        "neon-primary": "bg-gradient-primary text-primary-foreground",
 
-        // What: Neon destructive - special use only
+        // What: Apply a destructive fill without a resting colored shadow.
+        // Why: The shared interaction style adds the destructive glow only on hover.
         "neon-destructive":
-          "bg-destructive text-destructive-foreground glow-destructive-subtle hover:glow-destructive",
+          "bg-destructive text-destructive-foreground hover:bg-destructive/90",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",
@@ -84,6 +91,7 @@ function Button({
   return (
     <Comp
       data-slot="button"
+      data-variant={variant ?? "default"}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

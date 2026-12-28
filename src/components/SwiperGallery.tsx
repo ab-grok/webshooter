@@ -1,6 +1,8 @@
 /**
  * What: Renders the shared shot data in the existing Swiper carousel.
  * Why: Keeping this component presentational lets Shots select it alongside MasonryGallery.
+ * Changes: Uses the shared active gradient-border feedback rather than translating buttons on press.
+ * Edge Case: Directional hover motion remains unchanged.
  */
 "use client";
 
@@ -163,7 +165,6 @@ function SwiperGallery({
         >
           <motion.div
             initial={false}
-            whileTap={{ x: -5 }}
             whileHover={{ x: -10 }}
             transition={{ type: "spring", damping: 10, stiffness: 80 }}
           >
@@ -179,7 +180,6 @@ function SwiperGallery({
         >
           <motion.div
             initial={false}
-            whileTap={{ x: 5 }}
             whileHover={{ x: 10 }}
             transition={{ type: "spring", damping: 10, stiffness: 80 }}
           >

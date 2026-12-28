@@ -1,7 +1,7 @@
 /**
  * Changes:
  * - Replaced unused animation flags with a conventional visible state and managed timers.
- * - Refined the alert surface and added distinct primary and dismiss button feedback.
+ * - Added a rotating success/error stripe and shared gradient-border press feedback.
  * Why: Keep confirmation/error behavior intact while making the overlapping alert easier to scan.
  * Edge Case: Confirmations remain visible until an action runs; informational alerts still auto-dismiss.
  */
@@ -103,10 +103,10 @@ export function ErrDialog() {
             // What: Keep the dialog pure white in light theme and black in dark theme.
             // Why: Match the requested high-contrast alert surface in both themes.
             // Edge Case: Message content keeps its own theme-aware surface-card background.
-            "absolute top-20 left-1/2 z-5 w-[min(92vw,36rem)] -translate-x-1/2 rounded-3xl border bg-white p-5 text-foreground shadow-2xl ring-1 ring-border/50 dark:bg-black",
+            "error-dialog-surface absolute top-20 left-1/2 z-5 w-[min(92vw,36rem)] -translate-x-1/2 rounded-3xl p-5 text-foreground shadow-2xl ring-1 ring-border/50",
             isSuccess
-              ? "glow-secondary-subtle border-secondary/30"
-              : "glow-destructive-subtle border-destructive/30",
+              ? "error-dialog-success"
+              : "error-dialog-error",
           )}
         >
           <div className="space-y-4">
@@ -139,7 +139,7 @@ export function ErrDialog() {
                   type="button"
                   variant="ghost"
                   onClick={handleAction}
-                  className="error-dialog-action-primary min-h-10 flex-1 rounded-xl border border-transparent bg-transparent font-semibold text-primary transition-[background-color,border-color,color,scale] duration-200 hover:border-primary/30 hover:bg-primary/10 hover:text-primary active:scale-[0.97] active:bg-primary/20 focus-visible:ring-primary/50"
+                  className="error-dialog-action-primary min-h-10 flex-1 rounded-xl border border-transparent bg-transparent font-semibold text-primary transition-[background-color,border-color,color] duration-200 hover:border-primary/30 hover:bg-primary/10 hover:text-primary focus-visible:ring-primary/50"
                 >
                   {errBody.fnName}
                 </Button>
@@ -147,7 +147,7 @@ export function ErrDialog() {
                   type="button"
                   variant="ghost"
                   onClick={() => setErrBody({})}
-                  className="error-dialog-action-secondary min-h-10 flex-1 rounded-xl border border-transparent bg-transparent font-semibold text-muted-foreground transition-[background-color,border-color,color,scale] duration-200 hover:border-secondary/30 hover:bg-secondary/10 hover:text-secondary active:scale-[0.97] active:bg-secondary/20 focus-visible:ring-secondary/50"
+                  className="error-dialog-action-secondary min-h-10 flex-1 rounded-xl border border-transparent bg-transparent font-semibold text-muted-foreground transition-[background-color,border-color,color] duration-200 hover:border-secondary/30 hover:bg-secondary/10 hover:text-secondary focus-visible:ring-secondary/50"
                 >
                   Ok
                 </Button>

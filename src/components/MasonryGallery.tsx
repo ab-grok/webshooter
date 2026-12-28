@@ -2,6 +2,9 @@
  * Changes:
  * - Added a responsive, vertically scrolling shot grid with snap-to-card behavior.
  * - Reused shared shot actions and retained the first visible card across updates.
+ * - Applied the shared gradient-border press feedback to both pagination buttons.
+ * Why: Keep direct buttons consistent without introducing press-time movement.
+ * Edge Case: Hidden pagination controls do not render an active border.
  */
 "use client";
 
@@ -189,7 +192,7 @@ function MasonryGallery({
         <button
           type="button"
           onClick={onReachBeginning}
-          className="text-muted-foreground hover:text-foreground w-full py-4 text-sm"
+          className="button-press-border text-muted-foreground hover:text-foreground w-full py-4 text-sm"
         >
           Load older shots
         </button>
@@ -198,7 +201,7 @@ function MasonryGallery({
         <button
           type="button"
           onClick={onReachEnd}
-          className="text-muted-foreground hover:text-foreground w-full py-4 text-sm"
+          className="button-press-border text-muted-foreground hover:text-foreground w-full py-4 text-sm"
         >
           Load newer shots
         </button>

@@ -7,6 +7,9 @@
  * - Phase 9.3: Updated form wrapper to use surface-popover with gradient border
  * - Phase 9.3: Updated submit button to use primary gradient with hover state
  * - Phase 9.3: Removed glassmorphism/legacy gradient utilities
+ * - Replaced submit-wrapper tap translation with the shared button press-border feedback.
+ * Why: Keep press feedback consistent across auth, menu, and gallery buttons.
+ * Edge Case: The hover lift remains; only press-time translation was removed.
  */
 
 // Changes:
@@ -207,7 +210,6 @@ function Auth({ logIn, signUp, onSuccess }: Auth) {
             layout
             transition={{ ...timing, duration: 0.1 }}
             whileHover={{ y: -5 }}
-            whileTap={{ y: -3 }}
             // What: Use primary gradient for submit button wrapper
             // Why: Replaces logButtonBox/logButtonGradient/signButtonGradient
             // Reasoning: Phase 9.3 - primary gradient with hover state for CTA buttons

@@ -1,6 +1,10 @@
-// Changes:
-// - Replaced direct `scheduleShot` action call with `useMutateSites().addSite()` for optimistic cache updates, rollback, and invalidation.
-// - Treated Visitor user state as unauthenticated when submitting or rendering the Sign Up action.
+/**
+ * Changes:
+ * - Uses the shared site mutation as the scheduling success gate and validates every cron before submission.
+ * - Opens the existing sign-in modal for unauthenticated users and closes the scheduler only after success.
+ * Why: Keep cron creation within the app's React Query flow and avoid premature success or dismissal.
+ * Edge Case: range is deprecated and intentionally omitted; malformed custom cron and duplicate site errors remain visible.
+ */
 // TO DO: Add a `crons` button that shows available app crons. and existing users on it. 5 per cron
 // components/CronScheduler.tsx
 "use client";
@@ -39,7 +43,9 @@ interface cronScheduler {
   userData: userData | undefined;
   resetForm: number; //math random for resetting after user signs up;
   setResetForm: (fn: ((prev: number) => number) | number) => void;
-  setSiteData: (fn: ((prev: setSiteData) => siteData) | siteData) => void;
+  setSiteData: (
+    value: setSiteData | ((previous: setSiteData) => setSiteData),
+  ) => void;
   setModalState: (fn: ((prev: modalState) => modalState) | modalState) => void;
   siteData: siteData | undefined;
 }
@@ -103,12 +109,6 @@ function getScheduleDescription({
   }
 }
 
-// Validate cron expression format
-function validateCron(cron: string): boolean {
-  if (safeCron(cron)) return true;
-  return false;
-}
-
 const timeUnits: { value: TimeUnit; label: string }[] = [
   { value: "minutes", label: "Minutes" },
   { value: "hours", label: "Hours" },
@@ -127,19 +127,22 @@ const valueOptions: Record<TimeUnit, number[]> = {
 
 function CronScheduler({
   userData,
+  siteData,
   setResetForm,
   resetForm,
   setSiteData,
   setModalState,
 }: cronScheduler) {
-  const [site, setSite] = useState("");
-  //Move to Upper component Navbar to save state after component unmount
+  // What: Restore the pending site when the user returns from sign-in.
+  // Why: Navbar keeps this value while the scheduler is replaced by Auth.
+  // Edge Case: A new scheduler session starts empty when no pending schedule exists.
+  const [site, setSite] = useState(siteData?.site ?? "");
   const [cronConfig, setCronConfig] = useState<cronConfig>({
     unit: "hours",
     value: 1,
   });
-  const [customCron, setCustomCron] = useState("");
-  const [useCustomCron, setUseCustomCron] = useState(false);
+  const [customCron, setCustomCron] = useState(siteData?.cron ?? "");
+  const [useCustomCron, setUseCustomCron] = useState(Boolean(siteData?.cron));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null); //displayed in interface.
   const { setErrBody } = useErrContext();
@@ -165,52 +168,59 @@ function CronScheduler({
     return null;
   }, [site]);
 
+  const isCronValid = useMemo(() => Boolean(cron && safeCron(cron)), [cron]);
+
   const cronError = useMemo(() => {
-    if (useCustomCron && customCron && !validateCron(customCron)) {
+    if (useCustomCron && customCron && !isCronValid) {
       return "Invalid cron expression format";
     }
     return null;
-  }, [useCustomCron, customCron]);
+  }, [useCustomCron, customCron, isCronValid]);
 
-  const canSubmit = site && !siteError && !cronError && cron;
+  const canSubmit = Boolean(site && !siteError && isCronValid);
 
   const isAuthenticated = Boolean(userData?.user && userData.user !== "Visitor");
 
   const handleSubmit = useCallback(async () => {
+    if (!isAuthenticated) {
+      if (canSubmit) {
+        setSiteData({
+          site: safeSite(site) || site,
+          cron,
+          active: true,
+        });
+      }
+      setModalState("L");
+      return;
+    }
+
     if (!canSubmit) return;
 
-    const normalizedSite = safeSite(site) || site;
     const nextSiteData: siteData = {
-      site: normalizedSite,
+      site: safeSite(site) || site,
       cron,
       active: true,
     };
 
-    //site data available in upper component, can be called after user reg.
     setSiteData(nextSiteData);
-
-    //Transitions framer to sign up dialog
-    if (!isAuthenticated) {
-      setModalState("S");
-      return;
-    }
-
-    //trigger loading state
     setIsSubmitting(true);
     setError(null);
 
     try {
+      // What: Wait for the React Query mutation's server response before showing success.
+      // Why: addSite validates duplicates, calls scheduleShot, and rejects backend errors.
+      // Edge Case: A failed/duplicate schedule leaves the scheduler open and surfaces the error.
       await addSite(nextSiteData);
 
-      //On success: Display success notification
       setErrBody({
         label: "Schedule Cron Success",
         msg: `Your cron is now set, it runs ${cronToText(cron)}`,
         danger: false,
       });
 
-      // Reset form
       setResetForm(Math.random());
+      setSiteData(undefined);
+      setModalState("");
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setError(msg);
@@ -218,7 +228,17 @@ function CronScheduler({
     } finally {
       setIsSubmitting(false);
     }
-  }, [canSubmit, site, cron, isAuthenticated, addSite, setErrBody, setModalState, setResetForm, setSiteData]);
+  }, [
+    canSubmit,
+    site,
+    cron,
+    isAuthenticated,
+    addSite,
+    setErrBody,
+    setModalState,
+    setResetForm,
+    setSiteData,
+  ]);
 
   //Resets form: Triggered from outside and inside the component
   useEffect(() => {
@@ -227,6 +247,7 @@ function CronScheduler({
     setSite("");
     setCronConfig({ unit: "hours", value: 1 });
     setCustomCron("");
+    setUseCustomCron(false);
   }, [resetForm]);
 
   //returns weekday or number -- which serves well for time units besides weekday
@@ -324,6 +345,7 @@ function CronScheduler({
             <div className="flex items-center gap-2">
               <Label className="text-sm">Capture every</Label>
               <Button
+                type="button"
                 variant={useCustomCron ? "outline" : "secondary"}
                 size="sm"
                 onClick={() => setUseCustomCron(false)}
@@ -332,6 +354,7 @@ function CronScheduler({
                 Simple
               </Button>
               <Button
+                type="button"
                 variant={useCustomCron ? "secondary" : "outline"}
                 size="sm"
                 onClick={() => setUseCustomCron(true)}
@@ -427,9 +450,12 @@ function CronScheduler({
                     <Label htmlFor="custom-cron">Cron Expression</Label>
                     <Input
                       id="custom-cron"
-                      placeholder="* * * * * *"
+                      placeholder="0 0 * * ? *"
                       value={customCron}
-                      onChange={(e) => setCustomCron(e.target.value)}
+                      onChange={(e) => {
+                        setCustomCron(e.target.value);
+                        setError(null);
+                      }}
                       className={`font-mono ${cronError ? "border-destructive" : ""}`}
                     />
                     <AnimatePresence>
@@ -444,8 +470,8 @@ function CronScheduler({
                         </motion.p>
                       )}
                       <p className="text-muted-foreground text-xs">
-                        <p>Format:</p>
-                        <p>Minutes Hours Day-of-month Month Day-of-week Year</p>
+                        Format: Minutes Hours Day-of-month Month Day-of-week
+                        Year; put ? in exactly one day field.
                       </p>
                     </AnimatePresence>
                   </motion.div>
@@ -505,9 +531,10 @@ function CronScheduler({
 
           {/* Submit Button */}
           <Button
+            type="button"
             variant="neon-primary"
             className="w-full gap-2"
-            disabled={!canSubmit || isSubmitting}
+            disabled={isAuthenticated && (!canSubmit || isSubmitting)}
             onClick={handleSubmit}
           >
             {isSubmitting ? (
@@ -516,10 +543,10 @@ function CronScheduler({
               <Play className="h-4 w-4" />
             )}
             {!isAuthenticated
-              ? "Sign Up"
+              ? "Sign in"
               : isSubmitting
                 ? "Setting Schedule..."
-                : "Schedule Capture"}
+                : "Create Schedule"}
           </Button>
         </CardContent>
       </Card>

@@ -9,6 +9,9 @@
  * - Phase 9.3: Updated buttons to use surface-card-hover for proper hover contrast
  * - Phase 9.3: Removed glassmorphism utilities
  * - Anchored the spring-animated drawer beside the menu rail and preserved the rail above its overlay
+ * - Increased the desktop gap and kept a tighter mobile gap; outside touch/click dismisses the drawer.
+ * Why: Keep the menu unobstructed without wasting narrow-screen workspace.
+ * Edge Case: Radix Dialog handles outside pointer interactions for both mouse and touch.
  */
 
 // Overview of changes:
@@ -595,19 +598,16 @@ function Notepad({ open, onOpenChange, userData }: NotepadProps) {
       <SheetContent
         side="left"
         motionPreset="spring"
-        overlayClassName="!left-[4.75rem] z-40 bg-black/25 backdrop-blur-[1px]"
+        overlayClassName="!left-[5.5rem] max-md:!left-[4.25rem] z-40 bg-black/25 backdrop-blur-[1px]"
         style={{
-          left: "4.75rem",
           top: "0.75rem",
           bottom: "0.75rem",
           height: "calc(100dvh - 1.5rem)",
-          width: "min(34rem, calc(100vw - 5.5rem))",
-          maxWidth: "none",
         }}
         // What: Use surface-sheet for SheetContent (middle elevation)
         // Why: Keep the drawer adjacent to the MenuBar instead of covering it from the viewport edge.
         // Reasoning: Phase 9.3 - surface hierarchy: base < sheet < popover < overlay
-        className="border-border surface-sheet z-40 flex flex-col gap-0 rounded-[1.5rem] p-0"
+        className="border-border surface-sheet left-[5.5rem] z-40 flex w-[min(34rem,calc(100vw-6.25rem))] flex-col gap-0 rounded-[1.5rem] p-0 max-md:left-[4.25rem] max-md:w-[calc(100vw-4.75rem)]"
       >
         <SheetHeader className="border-border/50 border-b p-4">
           <SheetTitle className="flex items-center gap-2">

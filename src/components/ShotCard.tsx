@@ -3,6 +3,9 @@
  * - Added a TiltedCard 3D wrapper, active-card breathing glow, and animated selected border.
  * - Expanded the viewed indicator into a hover label and surfaced site/date details.
  * - Preserved existing click, selection, download, copy, and viewed actions.
+ * - Kept resting shadows neutral and added a colored hover/selection highlight.
+ * Why: Reserve glow for active interaction while preserving the selected border.
+ * Edge Case: The viewer-active card keeps its existing breathing glow while hovered.
  */
 
 "use client";
@@ -181,9 +184,9 @@ function ShotCard({
       showTooltip={false}
     >
       <Card
-        // What: Distinguish the viewer-active card from multi-selected cards.
-        // Why: Active cards breathe with shadow only; selected cards get the rotating gradient border.
-        className={`group surface-card card-gradient relative h-full cursor-pointer overflow-hidden transition-[background-color,border-color,box-shadow] duration-300 ${
+        // What: Keep idle card shadows neutral, tint hover/active shadows, and rotate selected borders.
+        // Why: Reserve color highlights for cards the user is interacting with.
+        className={`group surface-card card-gradient card-hover-glow relative h-full cursor-pointer overflow-hidden transition-[background-color,border-color,box-shadow] duration-300 ${
           isOpen ? "glow-pulse-primary" : ""
         } ${isSelected ? "shot-card-selected" : ""}`}
         onClick={handleClicked}
